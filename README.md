@@ -27,6 +27,8 @@ The app keeps small records in its data folder (`~/Library/Application Support/C
 
 These come from the JavaScript in the official macOS build of 20.3155.1. The only code that starts the module is behind the check for the server's key. The third record is only saved once the final request succeeds.
 
+The script also shows the last saved value of the remote switch (`4002574122`), which the app keeps in a file called `fcache`. This is only for information and doesn't affect the result, because Claude overwrites the file and it only shows the most recent value. The script finds out whether the switch was on for you in the past by checking `umber-finch.json`, which the app only writes when the switch is on for your account.
+
 ## Results
 
 Finding nothing isn't proof that nothing happened. Logs get rotated and records can be deleted. The server also doesn't always ask for the values stored in the second and third records, so a missing file doesn't rule out a report.
@@ -35,7 +37,7 @@ The app logs the same "worker forked" line for its other helpers. If your logs c
 
 ## How this was verified
 
-I downloaded the macOS build of 20.3155.1 from Anthropic's server and read the code in `app.asar` without running the app.
+I downloaded the macOS build of 20.3155.1 from Anthropic's server and used Claude to read the code in `app.asar`, without running the app.
 
 - **Download:** [`Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip`](https://downloads.claude.ai/releases/darwin/universal/20.3155.1/Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip)
 - **SHA-256:** `0b9b6cd05c500d56c5bb2ac48a2fdbd3e13206d7e8577eb3d49cef2da717bea4`, which matches the hash listed by [Uptodown](https://claude.en.uptodown.com/mac) and a [GitHub mirror](https://github.com/aikeyword/claude-desktop-here/releases/tag/claude-desktop-v20.3155.1)
@@ -46,12 +48,14 @@ The code shows:
 - that only one place starts the module, and it stops early if the server hasn't sent a key
 - that starting the module logs `[umber-finch] worker forked`, using the same code that logs the app's other helpers
 - that `umber-finch-3.json` is only saved after the final request succeeds
+- that the remote switch is saved in `fcache`, and which value the app reads to decide if it's on
 
 On my Mac, the logs did show other helpers starting while I had an affected version, so that kind of line does get logged in practice.
 
 ## Limitations
 
 - I've only run it on my own Mac, where it found no trace. It hasn't been confirmed on a computer where the check definitely ran.
+- I didn't run the old app or watch it create these records. What they mean comes from reading the code.
 - The Windows and Linux paths are untested.
 - I only checked the code of 20.3155.1. The 19.39161.x versions may behave differently.
 - It can't tell you what was in a report.

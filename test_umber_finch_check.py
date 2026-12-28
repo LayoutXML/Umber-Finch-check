@@ -1,3 +1,4 @@
+import gzip
 import json
 import pathlib
 import subprocess
@@ -20,8 +21,9 @@ class CheckTest(unittest.TestCase):
             if make_data:
                 data.mkdir()
             for name, content in (records or {}).items():
-                body = content if isinstance(content, str) else json.dumps(content)
-                (data / name).write_text(body)
+                if not isinstance(content, (str, bytes)):
+                    content = json.dumps(content)
+                (data / name).write_bytes(content if isinstance(content, bytes) else content.encode())
             (logs / "main.log").write_text(log)
             (tmp / "app.asar").write_bytes(app)
             r = subprocess.run([sys.executable, SCRIPT, "--data-dir", data, "--log-dir", logs,
@@ -67,6 +69,20 @@ class CheckTest(unittest.TestCase):
 
     def test_unrelated_text(self):
         self.check(1, "umber-finch lines: 0", log="stay_number: null\n" + INFO + "typed [umber-finch] worker forked\n")
+
+    def test_switch(self):
+        def fcache(features):
+            body = json.dumps({"timestamp": NOW, "features": features}).encode()
+            return b"CLF\x03\x00\x9a\xb7\xe2" + gzip.compress(body)
+
+        on = fcache({"4002574122": {"on": True, "value": True}})
+        self.check(1, "4002574122: on, as of 2026-12-", {"fcache": on})
+        self.check(1, "4002574122: off, as of", {"fcache": fcache({"4002574122": {"on": False}})})
+        self.check(1, "4002574122: not listed", {"fcache": fcache({"1": {"on": True}})})
+        self.check(1, "4002574122: unknown (no saved", {})
+        self.check(1, "4002574122: unknown (could not", {"fcache": on[:-12]})
+        self.check(1, "4002574122: unknown (could not", {"fcache": fcache([])})
+        self.check(1, "4002574122: unknown (unexpected", {"fcache": "hello"})
 
     def test_installed_app(self):
         self.check(1, "contains the module", app=b"xx umber-finch.bin xx")

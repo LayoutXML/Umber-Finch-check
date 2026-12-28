@@ -17,6 +17,8 @@ import sys
 import zlib
 
 RECORDS = ("umber-finch", "umber-finch-2", "umber-finch-3")
+SWITCH = "4002574122"
+FCACHE_HEADER = b"CLF\x03\x00\x9a\xb7\xe2"
 AFFECTED = {"19.39161.4", "19.39161.7", "20.3155.1"}
 
 VERSION = re.compile(r"(?<![\d.])(?:19\.39161|20\.3155)\.\d+(?![\d.])")
@@ -61,6 +63,25 @@ def read_record(path):
         raise ValueError("not an object")
     record.pop("__internal__", None)
     return record
+
+
+def switch_state(folder):
+    """Last saved value of the remote switch. Claude overwrites this file, so it isn't a history."""
+    try:
+        with open(os.path.join(folder, "fcache"), "rb") as f:
+            raw = f.read()
+        if not raw.startswith(FCACHE_HEADER):
+            return "unknown (unexpected file format)"
+        cache = json.loads(gzip.decompress(raw[len(FCACHE_HEADER):]))
+        saved = fmt(cache["timestamp"] / 1000)
+        feature = cache["features"].get(SWITCH)
+        if feature is None:
+            return f"not listed, as of {saved}"
+        return f"{'on' if feature.get('on') is True else 'off'}, as of {saved}"
+    except FileNotFoundError:
+        return "unknown (no saved settings)"
+    except (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError, zlib.error):
+        return "unknown (could not read saved settings)"
 
 
 def contains(path, needle):
@@ -152,6 +173,7 @@ def main():
                 print(f"      recorded time: {t}")
             if record:
                 found.add(name)
+        print(f"   remote switch {SWITCH}: {switch_state(folder)}")
 
     print("\nLOGS")
     all_lines, covered = [], False
