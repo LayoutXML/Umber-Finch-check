@@ -8,15 +8,29 @@ This script reads the records Claude Desktop saved on your computer and searches
 
 ## Usage
 
+These commands download the script to the current folder and run it. You need Python 3.9 or newer.
+
+macOS and Linux:
+
 ```
-python3 umber_finch_check.py
+curl -fsSLO https://raw.githubusercontent.com/LayoutXML/Umber-Finch-check/main/umber_finch_check.py && python3 umber_finch_check.py
 ```
 
-You need Python 3.9 or newer. The script only reads files and doesn't use the network.
+Windows (PowerShell):
+
+```
+curl.exe -fsSLO https://raw.githubusercontent.com/LayoutXML/Umber-Finch-check/main/umber_finch_check.py; py umber_finch_check.py
+```
+
+The script only reads files and doesn't use the network.
 
 ## What it looks for
 
-The app keeps small records in its data folder (`~/Library/Application Support/Claude` on macOS) and writes a log line when it starts the module.
+The app keeps small records in its data folder and writes a log line when it starts the module. The data folder is:
+
+- **macOS:** `~/Library/Application Support/Claude`
+- **Windows:** `%LOCALAPPDATA%\Claude-Data` or `%APPDATA%\Claude`, depending on the version
+- **Linux:** `~/.config/Claude`
 
 | Trace | When it's written | Result |
 |---|---|---|
@@ -56,7 +70,7 @@ On my Mac, the logs did show other helpers starting while I had an affected vers
 
 - I've only run it on my own Mac, where it found no trace. It hasn't been confirmed on a computer where the check definitely ran.
 - I didn't run the old app or watch it create these records. What they mean comes from reading the code.
-- The Windows and Linux paths are untested.
+- It hasn't been run on Windows or Linux. The folders it checks there come from reading the app's code. On Windows it may say the installed app was not found, which doesn't affect the result.
 - I only checked the code of 20.3155.1. The 19.39161.x versions may behave differently.
 - It can't tell you what was in a report.
 
