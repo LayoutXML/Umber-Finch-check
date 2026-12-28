@@ -1,0 +1,77 @@
+# umber-finch-check
+
+Did Claude Desktop's hidden device check run on your computer?
+
+In December 2026, [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report) found an encrypted module called Umber Finch inside Claude Desktop. Anthropic's servers could unlock it after you signed in, and it could then collect details about your computer. An Anthropic engineer [said](https://x.com/addyosmani/status/2137276318526148657) it was a test on some accounts to catch account farms and resellers, that it didn't read chats, and that it has been turned off. Version 20.3155.2 removed it.
+
+This script reads the records Claude Desktop saved on your computer and searches its logs for the line written when the module starts. It then tells you how far the check got: no trace, started, activated, or report accepted by the server. It also lists which affected versions appear in your logs, and when.
+
+## Usage
+
+```
+python3 umber_finch_check.py
+```
+
+You need Python 3.9 or newer. The script only reads files and doesn't use the network.
+
+## What it looks for
+
+The app keeps small records in its data folder (`~/Library/Application Support/Claude` on macOS) and writes a log line when it starts the module.
+
+| Trace | When it's written | Result |
+|---|---|---|
+| `umber-finch.json` | Just before the first request to the server, if the check is switched on for your account | Started |
+| `[umber-finch] worker forked` in the logs | When the module starts, which needs a key from the server | Activated |
+| `umber-finch-2.json` | At the Apple attestation step, after the server has sent the key (macOS) | Activated |
+| `umber-finch-3.json` | After the server accepts a report | Ran |
+
+These come from the JavaScript in the official macOS build of 20.3155.1. The only code that starts the module is behind the check for the server's key. The third record is only saved once the final request succeeds.
+
+## Results
+
+Finding nothing isn't proof that nothing happened. Logs get rotated and records can be deleted. The server also doesn't always ask for the values stored in the second and third records, so a missing file doesn't rule out a report.
+
+The app logs the same "worker forked" line for its other helpers. If your logs cover an affected version and show other helpers starting in that period, but not this one, it probably didn't run then. The script tells you whether your logs are good enough to say that.
+
+## How this was verified
+
+I downloaded the macOS build of 20.3155.1 from Anthropic's server and read the code in `app.asar` without running the app.
+
+- **Download:** [`Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip`](https://downloads.claude.ai/releases/darwin/universal/20.3155.1/Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip)
+- **SHA-256:** `0b9b6cd05c500d56c5bb2ac48a2fdbd3e13206d7e8577eb3d49cef2da717bea4`, which matches the hash listed by [Uptodown](https://claude.en.uptodown.com/mac) and a [GitHub mirror](https://github.com/aikeyword/claude-desktop-here/releases/tag/claude-desktop-v20.3155.1)
+
+The code shows:
+
+- the names of the three records, where they're saved, and when each one is written
+- that only one place starts the module, and it stops early if the server hasn't sent a key
+- that starting the module logs `[umber-finch] worker forked`, using the same code that logs the app's other helpers
+- that `umber-finch-3.json` is only saved after the final request succeeds
+
+On my Mac, the logs did show other helpers starting while I had an affected version, so that kind of line does get logged in practice.
+
+## Limitations
+
+- I've only run it on my own Mac, where it found no trace. It hasn't been confirmed on a computer where the check definitely ran.
+- The Windows and Linux paths are untested.
+- I only checked the code of 20.3155.1. The 19.39161.x versions may behave differently.
+- It can't tell you what was in a report.
+
+If it finds something on your computer, please open an issue with the output. Remove your username from the paths first, and **don't post the record files themselves**, because they can contain keys and a hash of your account ID.
+
+## Tests
+
+```
+python3 -m unittest
+```
+
+The tests use made-up files.
+
+## Credits
+
+LiteLoaderCC found and documented the check. [B1anYu's audit](https://github.com/B1anYu/claude-telemetry-audit) also describes the local records.
+
+This project isn't affiliated with Anthropic.
+
+---
+
+I'm [Rokas](https://rokas.dev). I also make [Nopular](https://nopular.com), a daily game where you try to avoid the popular answer. It launches on 10 January.
