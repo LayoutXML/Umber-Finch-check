@@ -5,6 +5,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+
+import umber_finch_check
 
 SCRIPT = pathlib.Path(__file__).with_name("umber_finch_check.py")
 NOW = 1798200000000
@@ -83,6 +86,25 @@ class CheckTest(unittest.TestCase):
         self.check(1, "4002574122: unknown (could not", {"fcache": on[:-12]})
         self.check(1, "4002574122: unknown (could not", {"fcache": fcache([])})
         self.check(1, "4002574122: unknown (unexpected", {"fcache": "hello"})
+
+    def test_moved_data_folder(self):
+        self.check(2, "COULD NOT CHECK", {".user-data-left.claude_x": ""})
+
+    def test_windows_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            local, roaming = pathlib.Path(tmp, "Local"), pathlib.Path(tmp, "Roaming")
+            store = local / "Packages/Claude_x/LocalCache"
+            expected = [roaming / "Claude", local / "Claude-Data", local / "Claude-Data/claude_x",
+                        store / "Roaming/Claude", store / "Local/Claude-Data/claude_x"]
+            for folder in expected + [store / "Local/Claude/logs"]:
+                folder.mkdir(parents=True)
+            env = {"APPDATA": str(roaming), "LOCALAPPDATA": str(local)}
+            with mock.patch.dict("os.environ", env), mock.patch("sys.platform", "win32"), \
+                    mock.patch("os.name", "nt"):
+                data, logs, _ = umber_finch_check.default_paths()
+        self.assertLessEqual({str(p) for p in expected}, set(data))
+        self.assertIn(str(local / "Claude/logs"), logs)
+        self.assertIn(str(store / "Local/Claude/logs"), logs)
 
     def test_installed_app(self):
         self.check(1, "contains the module", app=b"xx umber-finch.bin xx")

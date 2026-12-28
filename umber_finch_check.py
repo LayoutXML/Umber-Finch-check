@@ -38,10 +38,17 @@ def default_paths():
     if os.name == "nt":
         roaming = os.environ.get("APPDATA", "")
         local = os.environ.get("LOCALAPPDATA", "")
+        # The data folder has moved between versions, and Store installs can redirect it.
+        locals_ = [local] + glob.glob(os.path.join(local, "Packages", "*Claude_*", "LocalCache", "Local"))
         data = [os.path.join(roaming, "Claude")]
-        data += glob.glob(os.path.join(local, "Packages", "*Claude*", "LocalCache", "Roaming", "Claude"))
+        data += glob.glob(os.path.join(local, "Packages", "*Claude_*", "LocalCache", "Roaming", "Claude"))
+        for folder in locals_:
+            data.append(os.path.join(folder, "Claude-Data"))
+            data += glob.glob(os.path.join(folder, "Claude-Data", "*claude_*"))
+        logs = [os.path.join(d, "logs") for d in data]
+        logs += [os.path.join(folder, "Claude", "logs") for folder in locals_]
         apps = glob.glob(os.path.join(local, "AnthropicClaude", "app-*", "resources", "app.asar"))
-        return data, [os.path.join(d, "logs") for d in data], apps
+        return data, logs, apps
     data = os.path.join(os.environ.get("XDG_CONFIG_HOME", f"{home}/.config"), "Claude")
     return [data], [os.path.join(data, "logs")], glob.glob("/usr/lib/claude*/**/app.asar", recursive=True)
 
@@ -149,12 +156,18 @@ def main():
         print("   not found")
 
     print("\nSAVED RECORDS")
-    found, broken, readable = set(), False, False
+    found, broken, readable, blocked = set(), False, False, False
     for folder in args.data_dir or data_dirs:
         try:
             names = os.listdir(folder)
+        except FileNotFoundError:
+            continue
         except OSError as e:
+            blocked = True
             print(f"   could not read {folder}: {e.strerror}")
+            continue
+        # Windows leaves a marker file behind when the data has moved elsewhere.
+        if names and all(n.startswith(".user-data-left") for n in names):
             continue
         readable = True
         records = [r for r in RECORDS if f"{r}.json" in names]
@@ -174,13 +187,15 @@ def main():
             if record:
                 found.add(name)
         print(f"   remote switch {SWITCH}: {switch_state(folder)}")
+    if not readable and not blocked:
+        print("   Claude's data folder was not found")
 
     print("\nLOGS")
     all_lines, covered = [], False
-    for folder in args.log_dir or log_dirs:
-        if not os.path.isdir(folder):
-            print(f"   not found: {folder}")
-            continue
+    folders = [f for f in args.log_dir or log_dirs if os.path.isdir(f)]
+    if not folders:
+        print("   not found")
+    for folder in folders:
         versions, lines, forks, unreadable = scan_logs(folder)
         all_lines += lines
         for v in sorted(versions, key=lambda v: [int(n) for n in v.split(".")]):
@@ -196,7 +211,7 @@ def main():
         if unreadable:
             print(f"   unreadable log files: {unreadable}")
 
-    code, text = verdict(found, all_lines, broken, readable, covered)
+    code, text = verdict(found, all_lines, broken, readable and not blocked, covered)
     print(f"\nRESULT\n   {text}")
     return code
 
