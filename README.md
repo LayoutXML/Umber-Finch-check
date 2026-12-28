@@ -18,6 +18,12 @@ python3 umber_finch_check.py
 
 The script only reads files and doesn't use the network.
 
+## Affected versions
+
+The module shipped between 15 and 28 December 2026, in four series: 19.28495.x, 19.39161.0 to 19.39161.7, 19.56994.x, and 20.3155.0 and 20.3155.1. It was removed in 19.39161.8 and 20.3155.2. Having one of these versions doesn't mean the check ran.
+
+Sources: [SteamDB](https://steamdb.com/en/ai/claude-desktop-umber-finch-device-check) and [ZeroTB](https://www.zerotb.ai/blogs/claude-desktop-umber-finch-device-check-soc-2/) looked inside the installers for each series, [XenoSpectrum](https://xenospectrum.com/en/claude-desktop-device-check-test/) and [AI Game Dev](https://ai-game.dev/blog/claude-desktop-device-fingerprinting-game-developers) traced the first version, and [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report) confirmed the removal in 20.3155.2.
+
 ## What it looks for
 
 The app keeps small records in its data folder and writes a log line when it starts the module. The data folder is:
@@ -33,7 +39,7 @@ The app keeps small records in its data folder and writes a log line when it sta
 | `umber-finch-2.json` | At the Apple attestation step, after the server has sent the key (macOS) | Activated |
 | `umber-finch-3.json` | After the server accepts a report | Ran |
 
-These come from the JavaScript in the official macOS build of 20.3155.1. The only code that starts the module is behind the check for the server's key. The third record is only saved once the final request succeeds.
+These come from the JavaScript in the macOS builds of the six versions [listed below](#how-this-was-verified). The only code that starts the module is behind the check for the server's key. The third record is only saved once the final request succeeds.
 
 The script also shows the last saved value of the remote switch (`4002574122`), which the app keeps in a file called `fcache`. This is only for information and doesn't affect the result, because Claude overwrites the file and it only shows the most recent value. The script finds out whether the switch was on for you in the past by checking `umber-finch.json`, which the app only writes when the switch is on for your account.
 
@@ -45,12 +51,20 @@ The app logs the same "worker forked" line for its other helpers. If your logs c
 
 ## How this was verified
 
-I downloaded the macOS build of 20.3155.1 from Anthropic's server and used Claude to read the code in `app.asar`, without running the app.
+I downloaded the six main affected macOS versions and used Claude to read the code in `app.asar`, without running the apps.
 
-- **Download:** [`Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip`](https://downloads.claude.ai/releases/darwin/universal/20.3155.1/Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip)
-- **SHA-256:** `0b9b6cd05c500d56c5bb2ac48a2fdbd3e13206d7e8577eb3d49cef2da717bea4`, which matches the hash listed by [Uptodown](https://claude.en.uptodown.com/mac) and a [GitHub mirror](https://github.com/aikeyword/claude-desktop-here/releases/tag/claude-desktop-v20.3155.1)
+| Version | Source | SHA-256 |
+|---|---|---|
+| 20.3155.1 | [Anthropic](https://downloads.claude.ai/releases/darwin/universal/20.3155.1/Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip) | `0b9b6cd05c500d56c5bb2ac48a2fdbd3e13206d7e8577eb3d49cef2da717bea4` |
+| 19.56994.1 | [GitHub mirror](https://github.com/aikeyword/claude-desktop-here/releases/tag/claude-desktop-v19.56994.1) | `078c6bf89f18f7174b26f31be14d6e5671c6d6ffc8ff56f40f096a74af9126d2` |
+| 19.39161.7 | [Anthropic](https://downloads.claude.ai/releases/darwin/universal/19.39161.7/Claude-8886f361d995f1da5d3c7526d77094a0002371a4.dmg) | `02f2ab921bc767814b2783ba1282dc71460aeef02cc5bb8e1c53cb75e3c9fe72` |
+| 19.39161.4 | [GitHub mirror](https://github.com/aikeyword/claude-desktop-here/releases/tag/claude-desktop-v19.39161.4) | `8cc99938dbd1f247a3be4ba34b5f264b33d8656a12e4126a0ecfbd7fb454dee2` |
+| 19.39161.1 | [GitHub mirror](https://github.com/aikeyword/claude-desktop-here/releases/tag/claude-desktop-v19.39161.1) | `28ee00ba2a242701284fff21d22f100a1d3f464a3398310d058bd3ba7d784507` |
+| 19.28495.1 | [GitHub mirror](https://github.com/aikeyword/claude-desktop-here/releases/tag/claude-desktop-v19.28495.1) | `6239450fffb2a35dbaf8fb0980939da09f403fdaf211896263d9da17af4e0721` |
 
-The code shows:
+[Uptodown](https://claude.en.uptodown.com/mac/versions) lists the same hashes for 20.3155.1 and 19.39161.4.
+
+In all six versions, the code shows:
 
 - the names of the three records, where they're saved, and when each one is written
 - that only one place starts the module, and it stops early if the server hasn't sent a key
@@ -62,10 +76,10 @@ On my Mac, the logs did show other helpers starting while I had an affected vers
 
 ## Limitations
 
-- I've only run it on my own Mac, where it found no trace. It hasn't been confirmed on a computer where the check definitely ran.
+- It found no trace on my Mac. A few people have reported that it found the check ran on their computers. In [the most detailed report](https://github.com/LayoutXML/Umber-Finch-check/issues/2), the file and log times match what the code does. I can't verify these reports independently.
 - I didn't run the old app or watch it create these records. What they mean comes from reading the code.
 - It hasn't been run on Windows or Linux. The folders it checks there come from reading the app's code. On Windows it may say the installed app was not found, which doesn't affect the result.
-- I only checked the code of 20.3155.1. The 19.39161.x versions may behave differently.
+- I haven't read the code of minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - It can't tell you what was in a report.
 
 If it finds something on your computer, please open an issue with the output. Remove your username from the paths first, and **don't post the record files themselves**, because they can contain keys and a hash of your account ID.

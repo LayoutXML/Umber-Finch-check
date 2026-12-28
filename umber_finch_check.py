@@ -3,7 +3,7 @@
 
 Usage: python3 umber_finch_check.py
 
-Based on the macOS build of 20.3155.1.
+Based on six affected macOS builds, from 19.28495.1 to 20.3155.1.
 """
 import argparse
 import datetime as dt
@@ -19,9 +19,10 @@ import zlib
 RECORDS = ("umber-finch", "umber-finch-2", "umber-finch-3")
 SWITCH = "4002574122"
 FCACHE_HEADER = b"CLF\x03\x00\x9a\xb7\xe2"
-AFFECTED = {"19.39161.4", "19.39161.7", "20.3155.1"}
+AFFECTED = {"19.28495.0", "19.28495.1", "19.56994.0", "19.56994.1", "20.3155.0", "20.3155.1"}
+AFFECTED |= {f"19.39161.{n}" for n in range(8)}
 
-VERSION = re.compile(r"(?<![\d.])(?:19\.39161|20\.3155)\.\d+(?![\d.])")
+VERSION = re.compile(r"(?<![\d.])(?:19\.(?:28495|39161|56994)|20\.3155)\.\d+(?![\d.])")
 # e.g. 2026-12-25 10:00:00 [info] [umber-finch] worker forked
 PREFIX = r"^(20\d\d-\d\d-\d\d \d\d:\d\d:\d\d) \[\w+\]\s+"
 UMBER_LINE = re.compile(PREFIX + r"\[umber-finch\] (.{1,60})")

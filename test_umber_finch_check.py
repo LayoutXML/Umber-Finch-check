@@ -65,6 +65,11 @@ class CheckTest(unittest.TestCase):
     def test_covered(self):
         self.check(1, "probably did not run", log=INFO + "20.3155.1\n" + INFO + "[heavy-work] worker forked\n")
 
+    def test_all_affected_versions(self):
+        for v in ("19.28495.0", "19.28495.1", "19.39161.0", "19.39161.1", "19.39161.4", "19.39161.7", "19.56994.1", "20.3155.1"):
+            self.check(1, f"{v}: 2026-12-25 to 2026-12-25  (affected)", log=INFO + v + "\n")
+        self.check(1, "19.39161.8: 2026-12-25 to 2026-12-25\n", log=INFO + "19.39161.8\n")
+
     def test_not_covered(self):
         late = "2026-12-28 10:00:00 [info] [heavy-work] worker forked\n"
         self.check(1, "don't cover enough", log=INFO + "20.3155.1\n" + late)
