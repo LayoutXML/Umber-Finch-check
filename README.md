@@ -10,14 +10,10 @@ This script reads the records Claude Desktop saved on your computer and searches
 
 ## Usage
 
-Download [`umber_finch_check.py`](umber_finch_check.py), read it, then run it with Python 3.9 or newer:
+Download `umber_finch_check.py`, read it, then run it with Python 3.9 or newer:
 
 ```
 python3 umber_finch_check.py
-```
-
-
-```
 ```
 
 The script only reads files and doesn't use the network.
