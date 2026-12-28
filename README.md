@@ -88,7 +88,23 @@ The tests use made-up files.
 
 ## Credits
 
-LiteLoaderCC found and documented the check. [B1anYu's audit](https://github.com/B1anYu/claude-telemetry-audit) also describes the local records.
+This script builds on other people's research:
+
+- **[LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report)** and **[WildVariable](https://x.com/WildVariable01)** found the check, decrypted the module and made it public. Their [detailed report](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/docs/device-check-umber-finch-conclusions.md) also describes some of the local records and the remote switch.
+- **[B1anYu](https://github.com/B1anYu/claude-telemetry-audit)** audited the app's telemetry and described all three local records.
+- **[Kingy AI](https://kingy.ai/blog/claude-desktop-umber-finch-mac/)** matched the module on a Mac to the Windows one, and looked for signs that it had run there.
+- **[Sulat](https://news.sulat.com/2026/12/28/claude-desktop-device-check/)** traced the module back to a Linux release from 15 December.
+
+If I've missed someone, please open an issue.
+
+## News coverage
+
+- [BleepingComputer](https://www.bleepingcomputer.com/news/security/anthropic-removes-claude-app-system-scanner-after-backlash/): Anthropic removes Claude app system scanner after privacy backlash
+- [Tom's Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/anthropic-disables-hidden-claude-desktop-device-inspection-test-following-spyware-accusations-umber-finch-component-could-tally-keypresses-check-open-ports-and-scan-hardware-to-detect-misuse): Anthropic disables hidden Claude Desktop device-inspection test
+- [The Next Web](https://thenextweb.com/news/claude-desktop-hidden-device-check-umber-finch-anthropic): Anthropic removes a hidden Claude check that scanned some computers
+- [Decrypt](https://decrypt.co/385700/claude-desktop-spyware-keystrokes-scan-pc-anthropic): Users find 'spyware' in Claude Desktop. Anthropic calls it a test
+- [XDA](https://www.xda-developers.com/people-are-accusing-claude-of-spying-on-their-computers-as-anthropic-removes-test-code-to-catch-resellers/): People are accusing Claude of spying on their computers
+- [Hacker News discussion](https://news.ycombinator.com/item?id=51080837)
 
 This project isn't affiliated with Anthropic.
 
