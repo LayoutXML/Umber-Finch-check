@@ -2,6 +2,8 @@
 
 Did Claude Desktop's hidden device check run on your computer?
 
+*Made by [Rokas](https://rokas.dev), who is also making [Nopular](https://nopular.com), a free daily game launching on 10 January.*
+
 In December 2026, [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report) found an encrypted module called Umber Finch inside Claude Desktop. Anthropic's servers could unlock it after you signed in, and it could then collect details about your computer. An Anthropic engineer [said](https://x.com/addyosmani/status/2137276318526148657) it was a test on some accounts to catch account farms and resellers, that it didn't read chats, and that it has been turned off. Version 20.3155.2 removed it.
 
 This script reads the records Claude Desktop saved on your computer and searches its logs for the line written when the module starts. It then tells you how far the check got: no trace, started, activated, or report accepted by the server. It also lists which affected versions appear in your logs, and when.
@@ -90,6 +92,10 @@ LiteLoaderCC found and documented the check. [B1anYu's audit](https://github.com
 
 This project isn't affiliated with Anthropic.
 
----
+## Also by me: Nopular
 
-I'm [Rokas](https://rokas.dev). I also make [Nopular](https://nopular.com), a daily game where you try to avoid the popular answer. It launches on 10 January.
+<a href="https://nopular.com"><img src="nopular-banner.png" alt="Nopular: a daily game of outthinking the crowd. Launching Sunday 10 January. Get early access." width="100%"></a>
+
+Everyone gets the same daily question. Give a popular answer and you're out, so you dodge the obvious one. So does everyone else.
+
+It's free and launches on Sunday 10 January. **[Get early access](https://nopular.com)** to play before then.
