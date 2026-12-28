@@ -10,18 +10,14 @@ This script reads the records Claude Desktop saved on your computer and searches
 
 ## Usage
 
-These commands download the script to the current folder and run it. You need Python 3.9 or newer.
-
-macOS and Linux:
+Download [`umber_finch_check.py`](umber_finch_check.py), read it, then run it with Python 3.9 or newer:
 
 ```
-curl -fsSLO https://raw.githubusercontent.com/LayoutXML/Umber-Finch-check/main/umber_finch_check.py && python3 umber_finch_check.py
+python3 umber_finch_check.py
 ```
 
-Windows (PowerShell):
 
 ```
-curl.exe -fsSLO https://raw.githubusercontent.com/LayoutXML/Umber-Finch-check/main/umber_finch_check.py; py umber_finch_check.py
 ```
 
 The script only reads files and doesn't use the network.
