@@ -124,7 +124,7 @@ class CheckTest(unittest.TestCase):
         self.check(2, "COULD NOT CHECK", {".user-data-left.claude_x": ""})
 
     def test_container_folder_is_not_a_pass(self):
-        for name in ("claude_x", "anthropicpbc.claude_x"):
+        for name in ("claude_x", "anthropicpbc.claude_x", "claudenestbeta_x"):
             with tempfile.TemporaryDirectory() as tmp:
                 pathlib.Path(tmp, name).mkdir()
                 pathlib.Path(tmp, "README.txt").write_text("x")
@@ -137,6 +137,53 @@ class CheckTest(unittest.TestCase):
         home = os.path.expanduser("~")
         self.assertEqual(umber_finch_check.short(os.path.join(home, "x")), os.path.join("~", "x"))
         self.assertEqual(umber_finch_check.short(home + "2"), home + "2")
+
+    def windows_paths(self, tmp):
+        env = {"APPDATA": str(tmp / "Roaming"), "LOCALAPPDATA": str(tmp / "Local")}
+        with mock.patch.dict("os.environ", env), mock.patch("sys.platform", "win32"), \
+                mock.patch("os.name", "nt"), \
+                mock.patch("umber_finch_check.store_apps", return_value=[]):
+            return umber_finch_check.default_paths()
+
+    def test_windows_set_aside_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            profile = tmp / "Local/Claude-Data/claude_x"
+            old = profile / "from-old-data-folder"
+            old.mkdir(parents=True)
+            (profile / "config.json").write_text("{}")
+            (old / "umber-finch-3.json").write_text(json.dumps({"a": SECRET}))
+            data, _, _ = self.windows_paths(tmp)
+            args = [a for d in data for a in ("--data-dir", d)]
+            r = subprocess.run([sys.executable, SCRIPT, *args, "--log-dir", tmp, "--app", SCRIPT],
+                               capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("IT RAN", r.stdout)
+        self.assertNotIn(SECRET, r.stdout)
+
+    def test_windows_nest_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            local, roaming = tmp / "Local", tmp / "Roaming"
+            store = local / "Packages/ClaudeNestBeta_x/LocalCache"
+            expected = [roaming / "Claude Nest", roaming / "Claude Nest Beta",
+                        local / "Claude Nest-Data/claude_x", store / "Roaming/Claude Nest Beta",
+                        local / "Claude Nest Beta-Data/claudenestbeta_x"]
+            for folder in expected:
+                folder.mkdir(parents=True)
+            data, logs, _ = self.windows_paths(tmp)
+        self.assertLessEqual({str(p) for p in expected}, set(data))
+        self.assertIn(str(local / "Claude Nest Beta/logs"), logs)
+
+    def test_windows_username_with_brackets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp, "a[b]")
+            expected = [tmp / "Local/Claude-Data/claude_x",
+                        tmp / "Local/Packages/Claude_x/LocalCache/Roaming/Claude"]
+            for folder in expected:
+                folder.mkdir(parents=True)
+            data, _, _ = self.windows_paths(tmp)
+        self.assertLessEqual({str(p) for p in expected}, set(data))
 
     def test_windows_paths(self):
         with tempfile.TemporaryDirectory() as tmp:

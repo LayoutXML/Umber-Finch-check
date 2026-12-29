@@ -31,7 +31,7 @@ This only applies to the Claude Desktop app. If you only use Claude Code in a te
 The app keeps small records in its data folder and writes a log line when it starts the module. The data folder is:
 
 - **macOS:** `~/Library/Application Support/Claude`
-- **Windows:** `%LOCALAPPDATA%\Claude-Data` or `%APPDATA%\Claude`, depending on the version
+- **Windows:** `%LOCALAPPDATA%\Claude-Data` or `%APPDATA%\Claude`, depending on the version. The script also checks the copies Store installs can keep under `%LOCALAPPDATA%\Packages`, the `from-old-data-folder` where Claude can put an older profile's files when it moves, and the same places for Claude Nest builds
 - **Linux:** `~/.config/Claude`
 
 | Trace | When it's written | Result |
