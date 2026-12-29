@@ -90,7 +90,16 @@ If it finds something on your computer, please open an issue with the output. Re
 python3 -m unittest
 ```
 
-The tests use made-up files.
+Run this from the project folder. On Windows, if `python3` doesn't work, try `python` or `py`. The command starts Python's built-in test runner, which looks for files whose names begin with `test`, here `test_umber_finch_check.py`. The tests use made-up files to check that the script behaves as intended. You don't need to run them to use the script.
+
+## Windows testing
+
+This was done by [DeltaCorvi](https://github.com/DeltaCorvi) on Windows, separately from the author's macOS work described above.
+
+- **System:** Windows 11 Pro 26H2, build 26300.10253
+- **Python:** 3.14.6
+- **Claude Desktop:** 20.3155.2.0, packaged (MSIX) install
+- **What was checked:** the unit tests pass, and a full run finds the installed app, data folder and logs without extra options. The logs covered affected versions. No affected Windows build was examined.
 
 ## Credits
 

@@ -122,6 +122,15 @@ class CheckTest(unittest.TestCase):
     def test_moved_data_folder(self):
         self.check(2, "COULD NOT CHECK", {".user-data-left.claude_x": ""})
 
+    def test_container_folder_is_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pathlib.Path(tmp, "claude_x").mkdir()
+            pathlib.Path(tmp, "README.txt").write_text("x")
+            r = subprocess.run([sys.executable, SCRIPT, "--data-dir", tmp, "--log-dir", tmp,
+                                "--app", SCRIPT], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("COULD NOT CHECK", r.stdout)
+
     def test_windows_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             local, roaming = pathlib.Path(tmp, "Local"), pathlib.Path(tmp, "Roaming")

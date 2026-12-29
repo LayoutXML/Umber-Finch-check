@@ -52,6 +52,15 @@ def store_apps():
     return apps
 
 
+def holds_no_data(folder, names):
+    """True for an empty folder, a moved-data marker, or a parent of profile folders with no data of its own."""
+    if "fcache" in names or any(f"{r}.json" in names for r in RECORDS):
+        return False
+    if any(n.startswith("claude_") and os.path.isdir(os.path.join(folder, n)) for n in names):
+        return True
+    return all(n.startswith(".user-data-left") for n in names)
+
+
 def default_paths():
     home = os.path.expanduser("~")
     if sys.platform == "darwin":
@@ -193,8 +202,9 @@ def main():
             blocked = True
             print(f"   could not read {folder}: {e.strerror}")
             continue
-        # Empty, or just the marker file Windows leaves when the data has moved elsewhere.
-        if all(n.startswith(".user-data-left") for n in names):
+        # Empty, just the marker file Windows leaves when the data has moved elsewhere,
+        # or Claude-Data holding profile folders. None of these counts as data we read.
+        if holds_no_data(folder, names):
             continue
         readable = True
         records = [r for r in RECORDS if f"{r}.json" in names]
@@ -226,6 +236,7 @@ def main():
         versions, lines, forks, unreadable = scan_logs(folder)
         all_lines += lines
         all_forks += forks
+        print(f"   in {folder}")
         for v in sorted(versions, key=lambda v: [int(n) for n in v.split(".")]):
             days = versions[v]
             seen = f"{min(days)} to {max(days)}" if days else "no date"
@@ -246,6 +257,9 @@ def main():
 
     code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered)
     print(f"\nRESULT\n   {text}")
+    if code == 1 and sys.platform != "darwin":
+        print("   Note: the record names and log lines come from macOS builds and have\n"
+              "   not been verified on this operating system.")
     return code
 
 
