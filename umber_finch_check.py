@@ -19,10 +19,11 @@ import zlib
 RECORDS = ("umber-finch", "umber-finch-2", "umber-finch-3")
 SWITCH = "4002574122"
 FCACHE_HEADER = b"CLF\x03\x00\x9a\xb7\xe2"
-AFFECTED = {"19.28495.0", "19.28495.1", "19.56994.0", "19.56994.1", "20.3155.0", "20.3155.1"}
+AFFECTED = {"19.28495.0", "19.28495.1", "19.56994.0", "19.56994.1", "20.3155.0", "20.3155.1",
+            "20.5529.0"}
 AFFECTED |= {f"19.39161.{n}" for n in range(8)}
 
-VERSION = re.compile(r"(?<![\d.])(?:19\.(?:28495|39161|56994)|20\.3155)\.\d+(?![\d.])")
+VERSION = re.compile(r"(?<![\d.])(?:19\.(?:28495|39161|56994)|20\.(?:3155|5529))\.\d+(?![\d.])")
 # e.g. 2026-12-25 10:00:00 [info] [umber-finch] worker forked
 PREFIX = r"^(20\d\d-\d\d-\d\d \d\d:\d\d:\d\d) \[\w+\]\s+"
 UMBER_LINE = re.compile(PREFIX + r"\[umber-finch\] (.{1,60})")
@@ -56,7 +57,7 @@ def holds_no_data(folder, names):
     """True for an empty folder, a moved-data marker, or a parent of profile folders with no data of its own."""
     if "fcache" in names or any(f"{r}.json" in names for r in RECORDS):
         return False
-    if any(n.startswith("claude_") and os.path.isdir(os.path.join(folder, n)) for n in names):
+    if any("claude_" in n.lower() and os.path.isdir(os.path.join(folder, n)) for n in names):
         return True
     return all(n.startswith(".user-data-left") for n in names)
 
@@ -84,6 +85,12 @@ def default_paths():
         return data, logs, apps + store_apps()
     data = os.path.join(os.environ.get("XDG_CONFIG_HOME", f"{home}/.config"), "Claude")
     return [data], [os.path.join(data, "logs")], glob.glob("/usr/lib/claude*/**/app.asar", recursive=True)
+
+
+def short(path):
+    """Hide the home folder, so shared output doesn't include a username."""
+    home = os.path.expanduser("~")
+    return "~" + path[len(home):] if path.startswith(home + os.sep) else path
 
 
 def fmt(seconds):
@@ -163,7 +170,8 @@ def verdict(found, lines, broken, readable, covered, uncovered):
     if broken:
         return 2, "UNCLEAR. A record exists but could not be read."
     if not readable:
-        return 2, "COULD NOT CHECK. Claude's data folder could not be read."
+        return 2, ("COULD NOT CHECK. Claude Desktop's data folder is missing or could not be read.\n"
+                   "   If you only use Claude Code in a terminal (~/.claude), this check doesn't apply.")
     if covered and uncovered:
         return 1, (f"NO TRACE FOUND. It probably did not run while you had {', '.join(covered)}.\n"
                    f"   Your logs don't cover enough to say that for {', '.join(uncovered)}.")
@@ -185,9 +193,9 @@ def main():
     apps = [a for a in args.app or apps if os.path.isfile(a)]
     for app in apps:
         try:
-            print(f"   {'contains the module' if contains(app, b'umber-finch') else 'clean'}: {app}")
+            print(f"   {'contains the module' if contains(app, b'umber-finch') else 'clean'}: {short(app)}")
         except OSError as e:
-            print(f"   could not read {app}: {e.strerror}")
+            print(f"   could not read {short(app)}: {e.strerror}")
     if not apps:
         print("   not found")
 
@@ -200,7 +208,7 @@ def main():
             continue
         except OSError as e:
             blocked = True
-            print(f"   could not read {folder}: {e.strerror}")
+            print(f"   could not read {short(folder)}: {e.strerror}")
             continue
         # Empty, just the marker file Windows leaves when the data has moved elsewhere,
         # or Claude-Data holding profile folders. None of these counts as data we read.
@@ -209,7 +217,7 @@ def main():
         readable = True
         records = [r for r in RECORDS if f"{r}.json" in names]
         if not records:
-            print(f"   none in {folder}")
+            print(f"   none in {short(folder)}")
         for name in records:
             path = os.path.join(folder, f"{name}.json")
             try:
@@ -225,7 +233,7 @@ def main():
                 found.add(name)
         print(f"   remote switch {SWITCH}: {switch_state(folder)}")
     if not readable and not blocked:
-        print("   Claude's data folder was not found, or is empty")
+        print("   Claude Desktop's data folder was not found, or is empty")
 
     print("\nLOGS")
     all_lines, all_forks, affected = [], [], {}
@@ -236,7 +244,7 @@ def main():
         versions, lines, forks, unreadable = scan_logs(folder)
         all_lines += lines
         all_forks += forks
-        print(f"   in {folder}")
+        print(f"   in {short(folder)}")
         for v in sorted(versions, key=lambda v: [int(n) for n in v.split(".")]):
             days = versions[v]
             seen = f"{min(days)} to {max(days)}" if days else "no date"
@@ -258,8 +266,8 @@ def main():
     code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered)
     print(f"\nRESULT\n   {text}")
     if code == 1 and sys.platform != "darwin":
-        print("   Note: the record names and log lines come from macOS builds and have\n"
-              "   not been verified on this operating system.")
+        print("   Note: what to look for comes from the macOS versions. It hasn't been\n"
+              "   confirmed on this operating system.")
     return code
 
 

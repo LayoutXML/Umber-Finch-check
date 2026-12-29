@@ -20,9 +20,11 @@ The script only reads files and doesn't use the network.
 
 ## Affected versions
 
-The module shipped between 15 and 28 December 2026, in four series: 19.28495.x, 19.39161.0 to 19.39161.7, 19.56994.x, and 20.3155.0 and 20.3155.1. It was removed in 19.39161.8 and 20.3155.2. Having one of these versions doesn't mean the check ran.
+The module shipped between 15 and 28 December 2026, in four series: 19.28495.x, 19.39161.0 to 19.39161.7, 19.56994.x, and 20.3155.0 and 20.3155.1. It was removed in 19.39161.8 and 20.3155.2. 20.5529.0 for Windows is also reported to contain it ([#7](https://github.com/LayoutXML/Umber-Finch-check/issues/7)), so a higher number doesn't always mean it's gone. Having one of these versions doesn't mean the check ran.
 
 Sources: [SteamDB](https://steamdb.com/en/ai/claude-desktop-umber-finch-device-check) and [ZeroTB](https://www.zerotb.ai/blogs/claude-desktop-umber-finch-device-check-soc-2/) looked inside the installers for each series, [XenoSpectrum](https://xenospectrum.com/en/claude-desktop-device-check-test/) and [AI Game Dev](https://ai-game.dev/blog/claude-desktop-device-fingerprinting-game-developers) traced the first version, and [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report) confirmed the removal in 20.3155.2.
+
+This only applies to the Claude Desktop app. If you only use Claude Code in a terminal, which keeps its files in `~/.claude`, there's nothing for this script to check.
 
 ## What it looks for
 
@@ -76,9 +78,9 @@ On my Mac, the logs did show other helpers starting while I had an affected vers
 
 ## Limitations
 
-- It found no trace on my Mac. A few people have reported that it found the check ran on their computers. In [the most detailed report](https://github.com/LayoutXML/Umber-Finch-check/issues/2), the file and log times match what the code does. I can't verify these reports independently.
+- It found no trace on my Mac. People have reported that it found the check ran on their computers. In [#2](https://github.com/LayoutXML/Umber-Finch-check/issues/2), the file and log times match what the code does. I can't verify these reports independently.
 - I didn't run the old app or watch it create these records. What they mean comes from reading the code.
-- [One person](https://github.com/LayoutXML/Umber-Finch-check/issues/4) has run it on Windows, where it found no trace. It hasn't been tested on a real Linux computer.
+- I've only run it on a Mac. People have also run it on Windows ([#4](https://github.com/LayoutXML/Umber-Finch-check/issues/4), [#6](https://github.com/LayoutXML/Umber-Finch-check/pull/6)) and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)), with no trace reported. I haven't read the code of an affected Windows or Linux build.
 - I haven't read the code of minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - It can't tell you what was in a report.
 
@@ -90,16 +92,7 @@ If it finds something on your computer, please open an issue with the output. Re
 python3 -m unittest
 ```
 
-Run this from the project folder. On Windows, if `python3` doesn't work, try `python` or `py`. The command starts Python's built-in test runner, which looks for files whose names begin with `test`, here `test_umber_finch_check.py`. The tests use made-up files to check that the script behaves as intended. You don't need to run them to use the script.
-
-## Windows testing
-
-This was done by [DeltaCorvi](https://github.com/DeltaCorvi) on Windows, separately from the author's macOS work described above.
-
-- **System:** Windows 11 Pro 26H2, build 26300.10253
-- **Python:** 3.14.6
-- **Claude Desktop:** 20.3155.2.0, packaged (MSIX) install
-- **What was checked:** the unit tests pass, and a full run finds the installed app, data folder and logs without extra options. The logs covered affected versions. No affected Windows build was examined.
+Run this from the project folder. On Windows, use `py` instead of `python3`. The tests use made-up files, and you don't need them to use the script.
 
 ## Credits
 
@@ -109,6 +102,8 @@ This script builds on other people's research:
 - **[B1anYu](https://github.com/B1anYu/claude-telemetry-audit)** audited the app's telemetry and described all three local records.
 - **[Kingy AI](https://kingy.ai/blog/claude-desktop-umber-finch-mac/)** matched the module on a Mac to the Windows one, and looked for signs that it had run there.
 - **[Sulat](https://news.sulat.com/2026/12/28/claude-desktop-device-check/)** traced the module back to a Linux release from 15 December.
+
+Thanks also to [MatthewPDingle](https://github.com/MatthewPDingle) and [DeltaCorvi](https://github.com/DeltaCorvi) for testing on Windows and helping fix the script there.
 
 If I've missed someone, please open an issue.
 

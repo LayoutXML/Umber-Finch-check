@@ -1,5 +1,6 @@
 import gzip
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -68,7 +69,7 @@ class CheckTest(unittest.TestCase):
         self.check(1, "probably did not run", log=INFO + "20.3155.1\n" + INFO + "[heavy-work] worker forked\n")
 
     def test_all_affected_versions(self):
-        for v in ("19.28495.0", "19.28495.1", "19.39161.0", "19.39161.1", "19.39161.4", "19.39161.7", "19.56994.1", "20.3155.1"):
+        for v in ("19.28495.0", "19.28495.1", "19.39161.0", "19.39161.1", "19.39161.4", "19.39161.7", "19.56994.1", "20.3155.1", "20.5529.0"):
             self.check(1, f"{v}: 2026-12-25 to 2026-12-25  (affected)", log=INFO + v + "\n")
         self.check(1, "19.39161.8: 2026-12-25 to 2026-12-25\n", log=INFO + "19.39161.8\n")
 
@@ -123,13 +124,19 @@ class CheckTest(unittest.TestCase):
         self.check(2, "COULD NOT CHECK", {".user-data-left.claude_x": ""})
 
     def test_container_folder_is_not_a_pass(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            pathlib.Path(tmp, "claude_x").mkdir()
-            pathlib.Path(tmp, "README.txt").write_text("x")
-            r = subprocess.run([sys.executable, SCRIPT, "--data-dir", tmp, "--log-dir", tmp,
-                                "--app", SCRIPT], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 2, r.stdout)
-        self.assertIn("COULD NOT CHECK", r.stdout)
+        for name in ("claude_x", "anthropicpbc.claude_x"):
+            with tempfile.TemporaryDirectory() as tmp:
+                pathlib.Path(tmp, name).mkdir()
+                pathlib.Path(tmp, "README.txt").write_text("x")
+                r = subprocess.run([sys.executable, SCRIPT, "--data-dir", tmp, "--log-dir", tmp,
+                                    "--app", SCRIPT], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout)
+            self.assertIn("COULD NOT CHECK", r.stdout)
+
+    def test_home_folder_is_hidden(self):
+        home = os.path.expanduser("~")
+        self.assertEqual(umber_finch_check.short(os.path.join(home, "x")), os.path.join("~", "x"))
+        self.assertEqual(umber_finch_check.short(home + "2"), home + "2")
 
     def test_windows_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
