@@ -23,7 +23,9 @@ class CheckTest(unittest.TestCase):
             logs.mkdir()
             if make_data:
                 data.mkdir()
-            for name, content in (records or {}).items():
+            if records is None:
+                records = {"config.json": {}} if make_data else {}
+            for name, content in records.items():
                 if not isinstance(content, (str, bytes)):
                     content = json.dumps(content)
                 (data / name).write_bytes(content if isinstance(content, bytes) else content.encode())
@@ -87,10 +89,35 @@ class CheckTest(unittest.TestCase):
         self.check(1, "4002574122: on, as of 2026-12-", {"fcache": on})
         self.check(1, "4002574122: off, as of", {"fcache": fcache({"4002574122": {"on": False}})})
         self.check(1, "4002574122: not listed", {"fcache": fcache({"1": {"on": True}})})
-        self.check(1, "4002574122: unknown (no saved", {})
+        self.check(1, "4002574122: unknown (no saved")
         self.check(1, "4002574122: unknown (could not", {"fcache": on[:-12]})
         self.check(1, "4002574122: unknown (could not", {"fcache": fcache([])})
         self.check(1, "4002574122: unknown (unexpected", {"fcache": "hello"})
+
+    def test_partly_covered(self):
+        log = "2026-12-16 10:00:00 [info] 19.28495.1\n" + INFO + "20.3155.1\n" + INFO + "[heavy-work] worker forked\n"
+        self.check(1, "did not run while you had 20.3155.1.", log=log)
+        self.check(1, "to say that for 19.28495.1.", log=log)
+
+    def test_empty_data_folder(self):
+        self.check(2, "COULD NOT CHECK", {})
+
+    def test_store_apps(self):
+        class Key(str):
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+        names = ["Claude_20.3155.2.0_x64__pzs8sxrjxfjjc", "Other_1.0"]
+        reg = mock.Mock(HKEY_CURRENT_USER="HKCU")
+        reg.OpenKey.side_effect = lambda _, name: Key(name)
+        reg.QueryInfoKey.return_value = (len(names), 0, 0)
+        reg.EnumKey.side_effect = lambda _, i: names[i]
+        reg.QueryValueEx.side_effect = lambda key, _: (f"/WindowsApps/{key}", 1)
+        with mock.patch.dict("sys.modules", winreg=reg):
+            apps = umber_finch_check.store_apps()
+            self.assertEqual(len(apps), 1)
+            self.assertIn(names[0], apps[0])
+            reg.OpenKey.side_effect = FileNotFoundError
+            self.assertEqual(umber_finch_check.store_apps(), [])
 
     def test_moved_data_folder(self):
         self.check(2, "COULD NOT CHECK", {".user-data-left.claude_x": ""})
@@ -105,7 +132,8 @@ class CheckTest(unittest.TestCase):
                 folder.mkdir(parents=True)
             env = {"APPDATA": str(roaming), "LOCALAPPDATA": str(local)}
             with mock.patch.dict("os.environ", env), mock.patch("sys.platform", "win32"), \
-                    mock.patch("os.name", "nt"):
+                    mock.patch("os.name", "nt"), \
+                    mock.patch("umber_finch_check.store_apps", return_value=[]):
                 data, logs, _ = umber_finch_check.default_paths()
         self.assertLessEqual({str(p) for p in expected}, set(data))
         self.assertIn(str(local / "Claude/logs"), logs)

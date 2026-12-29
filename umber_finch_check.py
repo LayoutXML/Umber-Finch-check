@@ -29,6 +29,29 @@ UMBER_LINE = re.compile(PREFIX + r"\[umber-finch\] (.{1,60})")
 OTHER_FORK = re.compile(PREFIX + r"\[(?!umber-finch\])[\w-]+\] worker forked")
 
 
+def store_apps():
+    """Find Microsoft Store (MSIX) installs. Listing WindowsApps needs admin rights, the registry doesn't."""
+    import winreg
+    key = (r"Software\Classes\Local Settings\Software\Microsoft\Windows"
+           r"\CurrentVersion\AppModel\Repository\Packages")
+    apps = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as packages:
+            for i in range(winreg.QueryInfoKey(packages)[0]):
+                name = winreg.EnumKey(packages, i)
+                if not name.startswith(("Claude_", "AnthropicPBC.Claude_")):
+                    continue
+                try:
+                    with winreg.OpenKey(packages, name) as package:
+                        root = winreg.QueryValueEx(package, "PackageRootFolder")[0]
+                except OSError:
+                    continue
+                apps.append(os.path.join(root, "app", "resources", "app.asar"))
+    except OSError:
+        pass
+    return apps
+
+
 def default_paths():
     home = os.path.expanduser("~")
     if sys.platform == "darwin":
@@ -49,7 +72,7 @@ def default_paths():
         logs = [os.path.join(d, "logs") for d in data]
         logs += [os.path.join(folder, "Claude", "logs") for folder in locals_]
         apps = glob.glob(os.path.join(local, "AnthropicClaude", "app-*", "resources", "app.asar"))
-        return data, logs, apps
+        return data, logs, apps + store_apps()
     data = os.path.join(os.environ.get("XDG_CONFIG_HOME", f"{home}/.config"), "Claude")
     return [data], [os.path.join(data, "logs")], glob.glob("/usr/lib/claude*/**/app.asar", recursive=True)
 
@@ -119,7 +142,7 @@ def scan_logs(folder):
     return versions, sorted(lines), forks, unreadable
 
 
-def verdict(found, lines, broken, readable, covered):
+def verdict(found, lines, broken, readable, covered, uncovered):
     if "umber-finch-3" in found:
         return 0, "IT RAN, and the server accepted a report from this computer."
     if "umber-finch-2" in found or any("worker forked" in text for _, text in lines):
@@ -132,8 +155,11 @@ def verdict(found, lines, broken, readable, covered):
         return 2, "UNCLEAR. A record exists but could not be read."
     if not readable:
         return 2, "COULD NOT CHECK. Claude's data folder could not be read."
+    if covered and uncovered:
+        return 1, (f"NO TRACE FOUND. It probably did not run while you had {', '.join(covered)}.\n"
+                   f"   Your logs don't cover enough to say that for {', '.join(uncovered)}.")
     if covered:
-        return 1, ("NO TRACE FOUND. Your logs cover an affected version and do show other\n"
+        return 1, ("NO TRACE FOUND. Your logs cover the affected versions you had and show other\n"
                    "   helpers starting, so it probably did not run in that period.")
     return 1, "NO TRACE FOUND, but your logs don't cover enough to say more than that."
 
@@ -167,8 +193,8 @@ def main():
             blocked = True
             print(f"   could not read {folder}: {e.strerror}")
             continue
-        # Windows leaves a marker file behind when the data has moved elsewhere.
-        if names and all(n.startswith(".user-data-left") for n in names):
+        # Empty, or just the marker file Windows leaves when the data has moved elsewhere.
+        if all(n.startswith(".user-data-left") for n in names):
             continue
         readable = True
         records = [r for r in RECORDS if f"{r}.json" in names]
@@ -189,30 +215,36 @@ def main():
                 found.add(name)
         print(f"   remote switch {SWITCH}: {switch_state(folder)}")
     if not readable and not blocked:
-        print("   Claude's data folder was not found")
+        print("   Claude's data folder was not found, or is empty")
 
     print("\nLOGS")
-    all_lines, covered = [], False
+    all_lines, all_forks, affected = [], [], {}
     folders = [f for f in args.log_dir or log_dirs if os.path.isdir(f)]
     if not folders:
         print("   not found")
     for folder in folders:
         versions, lines, forks, unreadable = scan_logs(folder)
         all_lines += lines
+        all_forks += forks
         for v in sorted(versions, key=lambda v: [int(n) for n in v.split(".")]):
             days = versions[v]
             seen = f"{min(days)} to {max(days)}" if days else "no date"
             print(f"   {v}: {seen}{'  (affected)' if v in AFFECTED else ''}")
-            # Other helpers log the same line, so if they show up the logging works.
-            if v in AFFECTED and days and any(min(days) <= d <= max(days) for d in forks):
-                covered = True
+            if v in AFFECTED:
+                affected.setdefault(v, set()).update(days)
         print(f"   umber-finch lines: {len(lines)}, other helper starts: {len(forks)}")
         for when, text in lines[:10]:
             print(f"      {when}  {text}")
         if unreadable:
             print(f"   unreadable log files: {unreadable}")
 
-    code, text = verdict(found, all_lines, broken, readable and not blocked, covered)
+    # Other helpers log the same line, so if they show up the logging works.
+    covered, uncovered = [], []
+    for v, days in affected.items():
+        logged = days and any(min(days) <= d <= max(days) for d in all_forks)
+        (covered if logged else uncovered).append(v)
+
+    code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered)
     print(f"\nRESULT\n   {text}")
     return code
 

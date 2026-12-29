@@ -78,7 +78,7 @@ On my Mac, the logs did show other helpers starting while I had an affected vers
 
 - It found no trace on my Mac. A few people have reported that it found the check ran on their computers. In [the most detailed report](https://github.com/LayoutXML/Umber-Finch-check/issues/2), the file and log times match what the code does. I can't verify these reports independently.
 - I didn't run the old app or watch it create these records. What they mean comes from reading the code.
-- It hasn't been run on Windows or Linux. The folders it checks there come from reading the app's code. On Windows it may say the installed app was not found, which doesn't affect the result.
+- [One person](https://github.com/LayoutXML/Umber-Finch-check/issues/4) has run it on Windows, where it found no trace. It hasn't been tested on a real Linux computer.
 - I haven't read the code of minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - It can't tell you what was in a report.
 
