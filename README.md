@@ -78,9 +78,9 @@ On my Mac, the logs did show other helpers starting while I had an affected vers
 
 ## Limitations
 
-- It found no trace on my Mac. People have reported that it found the check ran on their computers. In [#2](https://github.com/LayoutXML/Umber-Finch-check/issues/2), the file and log times match what the code does. I can't verify these reports independently.
+- It found no trace on my Mac. People have reported that it found the check ran on their computers, including on macOS ([#2](https://github.com/LayoutXML/Umber-Finch-check/issues/2)) and Windows ([#1](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8182423050)). In both of those, the file and log times match what the code does. I can't verify these reports independently.
 - I didn't run the old app or watch it create these records. What they mean comes from reading the code.
-- I've only run it on a Mac. People have also run it on Windows ([#4](https://github.com/LayoutXML/Umber-Finch-check/issues/4), [#6](https://github.com/LayoutXML/Umber-Finch-check/pull/6)) and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)), with no trace reported. I haven't read the code of an affected Windows or Linux build.
+- I've only run it on a Mac. Other people have run it on Windows and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)). I haven't read the code of an affected Windows or Linux build.
 - I haven't read the code of minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - It can't tell you what was in a report.
 
@@ -107,7 +107,7 @@ Thanks also to the people who helped test and improve the script:
 
 - [MatthewPDingle](https://github.com/MatthewPDingle) and [DeltaCorvi](https://github.com/DeltaCorvi) tested it on Windows and helped fix it there.
 - [KingNeville](https://github.com/KingNeville) reported another affected version.
-- [ablears](https://github.com/ablears), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [NPap0](https://github.com/NPap0) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
+- [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [NPap0](https://github.com/NPap0) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
 
 If I've missed someone, please open an issue.
 

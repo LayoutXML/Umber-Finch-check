@@ -265,7 +265,7 @@ def main():
 
     code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered)
     print(f"\nRESULT\n   {text}")
-    if code == 1 and sys.platform != "darwin":
+    if code == 1 and sys.platform not in ("darwin", "win32"):
         print("   Note: what to look for comes from the macOS versions. It hasn't been\n"
               "   confirmed on this operating system.")
     return code
