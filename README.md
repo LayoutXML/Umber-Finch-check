@@ -47,6 +47,8 @@ The script also shows the last saved value of the remote switch (`4002574122`), 
 
 ## Results
 
+"Started" on its own doesn't mean the check ran. Anthropic [says](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude) the app created a file when it asked the server for permission, before collecting anything, and that the check didn't run on Team or Enterprise plans. A Team user has reported this result ([#12](https://github.com/LayoutXML/Umber-Finch-check/issues/12)).
+
 Finding nothing isn't proof that nothing happened. Logs get rotated and records can be deleted. The server also doesn't always ask for the values stored in the second and third records, so a missing file doesn't rule out a report.
 
 The app logs the same "worker forked" line for its other helpers. If your logs cover an affected version and show other helpers starting in that period, but not this one, it probably didn't run then. The script tells you whether your logs are good enough to say that.
@@ -107,6 +109,7 @@ Thanks also to the people who helped test and improve the script:
 
 - [MatthewPDingle](https://github.com/MatthewPDingle) and [DeltaCorvi](https://github.com/DeltaCorvi) tested it on Windows and helped fix it there.
 - [h4nkyn](https://github.com/h4nkyn) found Windows data folders the script was missing, and added them.
+- [ghulqdev](https://github.com/ghulqdev) found two problems with how versions were read from Windows logs.
 - [KingNeville](https://github.com/KingNeville) reported another affected version.
 - [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [simonf00](https://github.com/simonf00), [Gunnar2019](https://github.com/Gunnar2019), [johnnyfivepi](https://github.com/johnnyfivepi), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [NPap0](https://github.com/NPap0) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
 

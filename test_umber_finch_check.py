@@ -73,6 +73,20 @@ class CheckTest(unittest.TestCase):
             self.check(1, f"{v}: 2026-12-25 to 2026-12-25  (affected)", log=INFO + v + "\n")
         self.check(1, "19.39161.8: 2026-12-25 to 2026-12-25\n", log=INFO + "19.39161.8\n")
 
+    def test_windows_package_version(self):
+        path = "C:\\WindowsApps\\Claude_20.3155.1.0_x64__x\\app\n"
+        log = INFO + "appVersion: 20.3155.1\n2026-12-26 10:00:00 [info] " + path
+        self.check(1, "20.3155.1: 2026-12-25 to 2026-12-26  (affected)", log=log)
+        for text in ("20.3155.1.05", "20.3155.1.2", "1.20.3155.1"):
+            self.assertEqual(umber_finch_check.VERSION.findall(text), [])
+
+    def test_downloaded_version(self):
+        update = INFO + "[updater] Staged version 20.3155.2 is still current (latest: 20.3155.2, lastTarget: null)\n"
+        self.check(1, "20.3155.2: only in update messages", log=INFO + "20.3155.1\n" + update)
+        self.check(1, "20.3155.2: 2026-12-25 to 2026-12-25", log=INFO + "20.3155.2\n" + update)
+        update = update.replace("20.3155.2", "20.3155.1")
+        self.check(1, "don't cover enough", log=update + INFO + "[heavy-work] worker forked\n")
+
     def test_not_covered(self):
         late = "2026-12-28 10:00:00 [info] [heavy-work] worker forked\n"
         self.check(1, "don't cover enough", log=INFO + "20.3155.1\n" + late)

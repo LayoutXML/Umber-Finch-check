@@ -23,12 +23,13 @@ AFFECTED = {"19.28495.0", "19.28495.1", "19.56994.0", "19.56994.1", "20.3155.0",
             "20.5529.0"}
 AFFECTED |= {f"19.39161.{n}" for n in range(8)}
 
-# Names Claude Desktop keeps its data under on Windows, and the package names that go with them.
 WINDOWS_NAMES = ("Claude", "Claude Nest", "Claude Nest Beta")
 WINDOWS_PACKAGES = ("Claude_", "AnthropicPBC.Claude_", "ClaudeNestBeta_")
 PROFILE_FOLDER = re.compile(r"claude[a-z]*_", re.IGNORECASE)
 
-VERSION = re.compile(r"(?<![\d.])(?:19\.(?:28495|39161|56994)|20\.(?:3155|5529))\.\d+(?![\d.])")
+# Windows paths have an extra .0, e.g. 20.3155.1.0
+VERSION = re.compile(r"(?<![\d.])((?:19\.(?:28495|39161|56994)|20\.(?:3155|5529))\.\d+)(?:\.0)?(?!\.?\d)")
+UPDATE_LINE = re.compile(r"\[[\w-]*update[\w-]*\]", re.IGNORECASE)
 # e.g. 2026-12-25 10:00:00 [info] [umber-finch] worker forked
 PREFIX = r"^(20\d\d-\d\d-\d\d \d\d:\d\d:\d\d) \[\w+\]\s+"
 UMBER_LINE = re.compile(PREFIX + r"\[umber-finch\] (.{1,60})")
@@ -36,7 +37,7 @@ OTHER_FORK = re.compile(PREFIX + r"\[(?!umber-finch\])[\w-]+\] worker forked")
 
 
 def store_apps():
-    """Find Microsoft Store (MSIX) installs. Listing WindowsApps needs admin rights, the registry doesn't."""
+    """Find Microsoft Store installs. Listing WindowsApps needs admin rights, the registry doesn't."""
     import winreg
     key = (r"Software\Classes\Local Settings\Software\Microsoft\Windows"
            r"\CurrentVersion\AppModel\Repository\Packages")
@@ -59,7 +60,7 @@ def store_apps():
 
 
 def holds_no_data(folder, names):
-    """True for an empty folder, a moved-data marker, or a parent of profile folders with no data of its own."""
+    """True if empty, moved elsewhere, or only a parent of profile folders."""
     if "fcache" in names or any(f"{r}.json" in names for r in RECORDS):
         return False
     if any(PROFILE_FOLDER.search(n) and os.path.isdir(os.path.join(folder, n)) for n in names):
@@ -77,8 +78,6 @@ def default_paths():
     if os.name == "nt":
         roaming = os.environ.get("APPDATA", "")
         local = os.environ.get("LOCALAPPDATA", "")
-        # The data folder has moved between versions, and Store installs can redirect it.
-        # Escaped, because a username can contain characters that glob treats as a pattern.
         safe = glob.escape(local)
         caches = glob.glob(os.path.join(safe, "Packages", "*Claude*_*", "LocalCache"))
         locals_ = [local] + [os.path.join(c, "Local") for c in caches]
@@ -89,7 +88,7 @@ def default_paths():
                 parent = os.path.join(folder, f"{name}-Data")
                 profiles = glob.glob(os.path.join(glob.escape(parent), "*claude*_*"))
                 data += [parent] + profiles
-                # If both folders hold a profile when the data moves, Claude puts the old one's files here.
+                # Where Claude puts an older profile when it moves the data
                 data += [os.path.join(p, "from-old-data-folder") for p in profiles]
         logs = [os.path.join(d, "logs") for d in data]
         logs += [os.path.join(folder, name, "logs") for folder in locals_ for name in WINDOWS_NAMES]
@@ -100,7 +99,6 @@ def default_paths():
 
 
 def short(path):
-    """Hide the home folder, so shared output doesn't include a username."""
     home = os.path.expanduser("~")
     return "~" + path[len(home):] if path.startswith(home + os.sep) else path
 
@@ -110,7 +108,7 @@ def fmt(seconds):
 
 
 def timestamps(record):
-    """Times stored in a record. Skips everything else, since it can be a key or account hash."""
+    """Only the times, since the rest can be keys or an account hash."""
     return sorted(fmt(v / 1000) for v in record.values()
                   if type(v) in (int, float) and 1.7e12 < v < 1.9e12)
 
@@ -125,7 +123,7 @@ def read_record(path):
 
 
 def switch_state(folder):
-    """Last saved value of the remote switch. Claude overwrites this file, so it isn't a history."""
+    """Last saved value only, because Claude overwrites this file."""
     try:
         with open(os.path.join(folder, "fcache"), "rb") as f:
             raw = f.read()
@@ -152,22 +150,26 @@ def contains(path, needle):
 
 
 def scan_logs(folder):
-    versions, lines, forks, unreadable = {}, set(), [], 0
+    versions, updates, lines, forks, unreadable = {}, set(), set(), [], 0
     for path in glob.glob(os.path.join(glob.escape(folder), "**", "*.log*"), recursive=True):
         opener = gzip.open if path.endswith(".gz") else open
         try:
             with opener(path, "rt", encoding="utf-8", errors="replace") as f:
                 for line in f:
                     day = re.match(r"20\d\d-\d\d-\d\d", line)
-                    for v in VERSION.findall(line):
-                        versions.setdefault(v, set()).update([day.group()] if day else [])
+                    found = VERSION.findall(line)
+                    if found and UPDATE_LINE.search(line):
+                        updates.update(found)
+                    else:
+                        for v in found:
+                            versions.setdefault(v, set()).update([day.group()] if day else [])
                     if m := UMBER_LINE.match(line):
                         lines.add((m.group(1), m.group(2).strip()))
                     elif m := OTHER_FORK.match(line):
                         forks.append(m.group(1)[:10])
         except (OSError, EOFError, zlib.error):
             unreadable += 1
-    return versions, sorted(lines), forks, unreadable
+    return versions, updates - set(versions), sorted(lines), forks, unreadable
 
 
 def verdict(found, lines, broken, readable, covered, uncovered):
@@ -177,8 +179,9 @@ def verdict(found, lines, broken, readable, covered, uncovered):
         return 0, ("IT WAS ACTIVATED. The server sent the key that unlocks the module.\n"
                    "   This doesn't show whether a finished report was accepted.")
     if "umber-finch" in found or lines:
-        return 0, ("IT STARTED. The check was switched on for your account, but there is\n"
-                   "   no sign that the server unlocked the module.")
+        return 0, ("IT STARTED. Claude Desktop got as far as asking the server to run the check,\n"
+                   "   but there is no sign that the server unlocked the module. On its own,\n"
+                   "   this doesn't mean the check ran.")
     if broken:
         return 2, "UNCLEAR. A record exists but could not be read."
     if not readable:
@@ -222,8 +225,6 @@ def main():
             blocked = True
             print(f"   could not read {short(folder)}: {e.strerror}")
             continue
-        # Empty, just the marker file Windows leaves when the data has moved elsewhere,
-        # or Claude-Data holding profile folders. None of these counts as data we read.
         if holds_no_data(folder, names):
             continue
         readable = True
@@ -253,11 +254,14 @@ def main():
     if not folders:
         print("   not found")
     for folder in folders:
-        versions, lines, forks, unreadable = scan_logs(folder)
+        versions, updates, lines, forks, unreadable = scan_logs(folder)
         all_lines += lines
         all_forks += forks
         print(f"   in {short(folder)}")
-        for v in sorted(versions, key=lambda v: [int(n) for n in v.split(".")]):
+        for v in sorted(updates.union(versions), key=lambda v: [int(n) for n in v.split(".")]):
+            if v in updates:
+                print(f"   {v}: only in update messages, so it may not have been used")
+                continue
             days = versions[v]
             seen = f"{min(days)} to {max(days)}" if days else "no date"
             print(f"   {v}: {seen}{'  (affected)' if v in AFFECTED else ''}")
@@ -269,7 +273,7 @@ def main():
         if unreadable:
             print(f"   unreadable log files: {unreadable}")
 
-    # Other helpers log the same line, so if they show up the logging works.
+    # Other helpers log the same line, so seeing them means logging worked
     covered, uncovered = [], []
     for v, days in affected.items():
         logged = days and any(min(days) <= d <= max(days) for d in all_forks)
