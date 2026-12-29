@@ -103,7 +103,11 @@ This script builds on other people's research:
 - **[Kingy AI](https://kingy.ai/blog/claude-desktop-umber-finch-mac/)** matched the module on a Mac to the Windows one, and looked for signs that it had run there.
 - **[Sulat](https://news.sulat.com/2026/12/28/claude-desktop-device-check/)** traced the module back to a Linux release from 15 December.
 
-Thanks also to [MatthewPDingle](https://github.com/MatthewPDingle) and [DeltaCorvi](https://github.com/DeltaCorvi) for testing on Windows and helping fix the script there.
+Thanks also to the people who helped test and improve the script:
+
+- [MatthewPDingle](https://github.com/MatthewPDingle) and [DeltaCorvi](https://github.com/DeltaCorvi) tested it on Windows and helped fix it there.
+- [KingNeville](https://github.com/KingNeville) reported another affected version.
+- [ablears](https://github.com/ablears), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [NPap0](https://github.com/NPap0) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
 
 If I've missed someone, please open an issue.
 
