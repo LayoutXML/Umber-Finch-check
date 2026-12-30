@@ -29,7 +29,7 @@ PROFILE_FOLDER = re.compile(r"claude[a-z]*_", re.IGNORECASE)
 
 # Windows paths have an extra .0, e.g. 20.3155.1.0
 VERSION = re.compile(r"(?<![\d.])((?:19\.(?:28495|39161|56994)|20\.(?:3155|5529))\.\d+)(?:\.0)?(?!\.?\d)")
-UPDATE_LINE = re.compile(r"\[[\w-]*update[\w-]*\]", re.IGNORECASE)
+UPDATE_LINE = re.compile(r"\[(?:[\w-]*update[\w-]*|warm|download:\d+)\]", re.IGNORECASE)
 # e.g. 2026-12-25 10:00:00 [info] [umber-finch] worker forked
 PREFIX = r"^(20\d\d-\d\d-\d\d \d\d:\d\d:\d\d) \[\w+\]\s+"
 UMBER_LINE = re.compile(PREFIX + r"\[umber-finch\] (.{1,60})")

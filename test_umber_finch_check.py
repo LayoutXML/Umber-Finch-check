@@ -84,6 +84,10 @@ class CheckTest(unittest.TestCase):
         update = INFO + "[updater] Staged version 20.3155.2 is still current (latest: 20.3155.2, lastTarget: null)\n"
         self.check(1, "20.3155.2: only in update messages", log=INFO + "20.3155.1\n" + update)
         self.check(1, "20.3155.2: 2026-12-25 to 2026-12-25", log=INFO + "20.3155.2\n" + update)
+        for text in ("[warm] Fetching VM hash for version 20.3155.2 from downloads.claude.ai/releases...",
+                     "[warm] Waiting for YukonSilverConfig before warm download (version: 20.3155.2)",
+                     "[download:1] Starting download from https://example.com/20.3155.2/x"):
+            self.check(1, "20.3155.2: only in update messages", log=INFO + "20.3155.1\n" + INFO + text + "\n")
         update = update.replace("20.3155.2", "20.3155.1")
         self.check(1, "don't cover enough", log=update + INFO + "[heavy-work] worker forked\n")
 
