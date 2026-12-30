@@ -53,6 +53,29 @@ Finding nothing isn't proof that nothing happened. Logs get rotated and records 
 
 The app logs the same "worker forked" line for its other helpers. If your logs cover an affected version and show other helpers starting in that period, but not this one, it probably didn't run then. The script tells you whether your logs are good enough to say that.
 
+## Glistening Summit
+
+The script also looks for traces of Glistening Summit, a separate check in Claude's web code that LiteLoaderCC [describes as anti-fraud](https://github.com/LiteLoaderCC/claude-risk-control-report) ([#13](https://github.com/LayoutXML/Umber-Finch-check/issues/13)). This is shown on its own and never changes the Umber Finch result.
+
+It saves two values in Claude Desktop's local storage, in `Local Storage/leveldb` inside the data folder:
+
+| Value | When it's written | What the script says |
+|---|---|---|
+| `cai_glistening_summit.next` | Just before it first contacts the server, then again when it finishes, with or without a report | Started |
+| `cai_glistening_summit.last` | Just before a report is sent, but only after a single sign-on login | Prepared a report |
+
+Neither value shows whether the server accepted a report, and finding nothing doesn't prove it never ran. The values can contain your account ID, so the script only prints the times.
+
+Where this comes from:
+
+- **The app's code:** I downloaded Claude Desktop 20.3155.2 from Anthropic and used Claude to read the web code in `ion-dist.asar`. The component is called `SendBrowserReport`, and the same file has the code that saves both values.
+- **My own Mac:** the script found `cai_glistening_summit.next` there, so the check did start. I can't tell whether anything was sent.
+- **[LiteLoaderCC's report](https://github.com/LiteLoaderCC/claude-risk-control-report):** it also describes this component, and found that it's gone from the newer versions they checked, such as 20.10192.1.
+
+The check is switched off in the copy I read. Claude also loads newer code from its website, which is probably what ran on my Mac. I haven't seen that code, so it may work differently. The script doesn't check claude.ai in your browser.
+
+The script doesn't look for Sift, a third-party anti-fraud script that LiteLoaderCC found running at most launches. Nearly everyone would get a "yes", and its cookie only shows that the script loaded.
+
 ## How this was verified
 
 I downloaded the six main affected macOS versions and used Claude to read the code in `app.asar`, without running the apps.
@@ -86,7 +109,7 @@ On my Mac, the logs did show other helpers starting while I had an affected vers
 - I haven't read the code of minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - It can't tell you what was in a report.
 
-If it finds something on your computer, please open an issue with the output. Remove your username from the paths first, and **don't post the record files themselves**, because they can contain keys and a hash of your account ID.
+If it finds something on your computer, please open an issue with the output. Remove your username from the paths first, and **don't post the record files or the `Local Storage` folder**, because they can contain keys and your account ID.
 
 ## Tests
 

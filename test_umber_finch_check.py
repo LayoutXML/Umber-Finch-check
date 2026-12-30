@@ -1,3 +1,4 @@
+import base64
 import gzip
 import json
 import os
@@ -14,6 +15,22 @@ SCRIPT = pathlib.Path(__file__).with_name("umber_finch_check.py")
 NOW = 1798200000000
 SECRET = "do-not-print-me"
 INFO = "2026-12-25 10:00:00 [info] "
+
+# A real LevelDB file with a made-up account ID
+SUMMIT_TABLE = base64.b64decode(
+    "0gJsAB3JAV9odHRwczovL2NsYXVkZS5haQABYQEBAAUBBAF4/gEA/gEA/gEADQF4FCIOY2FpX2dsaXN0ZW5pbmdfc3"
+    "VtbWl0Lmxhc3QBAgXtHAABMTc5ODEwDQEkKgwebmV4dAEDAAUBVAFkby1ub3QtcHJpbnQtbWUgMTc5ODINLCAwAAAA"
+    "AAEAAAABCnDlQICSiEIAIiMCBgAAAAAJAAAACwA8MRNFACIDZmlsdGVyLmxldmVsZGIuQnVpbHRpbkJsb29tRmlsdG"
+    "VyMpEBEgAAAAABAAAAAHVqlVgACQNgAf////////8AjAEAAAAAAQAAAADA5MjrqAEw3QEXAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAFf7gIskdUfb")
+
+
+def summit_log(which, value, sequence=9):
+    key = b"_https://claude.ai\0\x01cai_glistening_summit." + which
+    batch = (sequence.to_bytes(8, "little") + b"\1\0\0\0\1"
+             + bytes([len(key)]) + key + bytes([len(value)]) + value)
+    return b"".join(bytes(4) + len(part).to_bytes(2, "little") + bytes([kind]) + part
+                    for kind, part in ((2, batch[:20]), (4, batch[20:])))
 
 
 class CheckTest(unittest.TestCase):
@@ -67,6 +84,16 @@ class CheckTest(unittest.TestCase):
 
     def test_covered(self):
         self.check(1, "probably did not run", log=INFO + "20.3155.1\n" + INFO + "[heavy-work] worker forked\n")
+
+    def test_version_at_startup(self):
+        start = INFO + "Starting app {\n  appVersion: '20.3155.1',\n  isPackaged: true\n}\n"
+        helper = INFO + "[heavy-work] worker forked\n"
+        self.check(1, "20.3155.1: 2026-12-25 to 2026-12-25  (affected)", log=start)
+        self.check(1, "probably did not run", log=start + helper)
+        old = INFO + "[quit-cleanup] previous quit: {\n  quit_app_version: '19.56994.1'\n}\n"
+        update = INFO.replace("25", "20") + "[updater] Staged version 20.3155.1\n"
+        self.check(1, "19.56994.1: no date", log=update + old + start + helper)
+        self.check(1, "20.3155.1: 2026-12-25 to 2026-12-25", log=update + old + start + helper)
 
     def test_all_affected_versions(self):
         for v in ("19.28495.0", "19.28495.1", "19.39161.0", "19.39161.1", "19.39161.4", "19.39161.7", "19.56994.1", "20.3155.1", "20.5529.0"):
@@ -222,6 +249,44 @@ class CheckTest(unittest.TestCase):
 
     def test_installed_app(self):
         self.check(1, "contains the module", app=b"xx umber-finch.bin xx")
+
+    def check_summit(self, text, files, code=1):
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = pathlib.Path(tmp) / "Local Storage" / "leveldb"
+            storage.mkdir(parents=True)
+            for name, content in files.items():
+                (storage / name).write_bytes(content)
+            r = subprocess.run([sys.executable, SCRIPT, "--data-dir", tmp, "--log-dir", tmp,
+                                "--app", tmp], capture_output=True, text=True)
+        self.assertEqual(r.stderr, "")
+        self.assertEqual(r.returncode, code, r.stdout)
+        self.assertIn(text, r.stdout.split("GLISTENING SUMMIT")[1])
+        self.assertNotIn(SECRET, r.stdout)
+
+    def test_summit_table(self):
+        self.check_summit("started, next run planned for 2026-12-", {"000005.ldb": SUMMIT_TABLE})
+        self.check_summit("prepared a report after a single sign-on login, 2026-12-",
+                          {"000005.ldb": SUMMIT_TABLE})
+
+    def test_summit_log(self):
+        interrupted = summit_log(b"next", b"\1" + SECRET.encode() + b" 0")
+        self.check_summit("started, but was interrupted", {"000007.log": interrupted})
+        self.check_summit("started, but was interrupted",
+                          {"000005.ldb": SUMMIT_TABLE, "000007.log": interrupted})
+
+    def test_summit_time_with_decimals(self):
+        value = b"\1" + SECRET.encode() + b" 1798200000000.5183"
+        self.check_summit("started, next run planned for 2026-12-", {"000007.log": summit_log(b"next", value)})
+
+    def test_summit_unexpected_value(self):
+        self.check_summit("started (time not recognised)", {"000007.log": summit_log(b"next", b"\1" + SECRET.encode())})
+
+    def test_summit_nothing_found(self):
+        self.check_summit("No record found", {"000007.log": b""})
+
+    def test_summit_not_checked(self):
+        self.check_summit("Could not check", {})
+        self.check_summit("Could not check", {"000005.ldb": SUMMIT_TABLE[:-20]})
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@
 Usage: python3 umber_finch_check.py
 
 Based on six affected macOS builds, from 19.28495.1 to 20.3155.1.
+Also looks for traces of "Glistening Summit", a separate check in Claude's web code.
 """
 import argparse
 import datetime as dt
@@ -13,6 +14,7 @@ import json
 import mmap
 import os
 import re
+import struct
 import sys
 import zlib
 
@@ -22,6 +24,9 @@ FCACHE_HEADER = b"CLF\x03\x00\x9a\xb7\xe2"
 AFFECTED = {"19.28495.0", "19.28495.1", "19.56994.0", "19.56994.1", "20.3155.0", "20.3155.1",
             "20.5529.0"}
 AFFECTED |= {f"19.39161.{n}" for n in range(8)}
+
+SUMMIT_KEY = re.compile(rb"\x01cai_glistening_summit\.(next|last)\Z")
+TABLE_MAGIC = b"\x57\xfb\x80\x8b\x24\x75\x47\xdb"
 
 WINDOWS_NAMES = ("Claude", "Claude Nest", "Claude Nest Beta")
 WINDOWS_PACKAGES = ("Claude_", "AnthropicPBC.Claude_", "ClaudeNestBeta_")
@@ -155,8 +160,13 @@ def scan_logs(folder):
         opener = gzip.open if path.endswith(".gz") else open
         try:
             with opener(path, "rt", encoding="utf-8", errors="replace") as f:
+                started = None
                 for line in f:
                     day = re.match(r"20\d\d-\d\d-\d\d", line)
+                    if day:
+                        started = day if "Starting app" in line else None
+                    elif line.lstrip().startswith("appVersion:"):
+                        day = started
                     found = VERSION.findall(line)
                     if found and UPDATE_LINE.search(line):
                         updates.update(found)
@@ -170,6 +180,172 @@ def scan_logs(folder):
         except (OSError, EOFError, zlib.error):
             unreadable += 1
     return versions, updates - set(versions), sorted(lines), forks, unreadable
+
+
+def varint(data, pos):
+    value = shift = 0
+    while True:
+        byte = data[pos]
+        pos += 1
+        value |= (byte & 127) << shift
+        if byte < 128:
+            return value, pos
+        shift += 7
+
+
+def unsnappy(data):
+    size, pos = varint(data, 0)
+    out = bytearray()
+    while pos < len(data):
+        tag = data[pos]
+        kind, length = tag & 3, (tag >> 2) + 1
+        pos += 1
+        if kind == 0:
+            if length > 60:
+                extra = length - 60
+                length = int.from_bytes(data[pos:pos + extra], "little") + 1
+                pos += extra
+            out += data[pos:pos + length]
+            pos += length
+            continue
+        if kind == 1:
+            length, offset = (tag >> 2 & 7) + 4, (tag >> 5) << 8 | data[pos]
+            pos += 1
+        else:
+            width = 2 if kind == 2 else 4
+            offset = int.from_bytes(data[pos:pos + width], "little")
+            pos += width
+        if not 0 < offset <= len(out):
+            raise ValueError("bad compressed data")
+        chunk = out[-offset:][:length]
+        out += (chunk * (length // len(chunk) + 1))[:length]
+    if len(out) != size:
+        raise ValueError("bad compressed data")
+    return bytes(out)
+
+
+def table_block(data, handle):
+    offset, pos = varint(handle, 0)
+    size, _ = varint(handle, pos)
+    block, kind = data[offset:offset + size], data[offset + size]
+    if kind > 1:
+        raise ValueError("unknown compression")
+    if kind == 1:
+        block = unsnappy(block)
+    end = len(block) - 4 - 4 * struct.unpack("<I", block[-4:])[0]
+    pos, key = 0, b""
+    while pos < end:
+        shared, pos = varint(block, pos)
+        added, pos = varint(block, pos)
+        length, pos = varint(block, pos)
+        key = key[:shared] + block[pos:pos + added]
+        pos += added
+        yield key, block[pos:pos + length]
+        pos += length
+
+
+def table_entries(data):
+    if data[-8:] != TABLE_MAGIC:
+        raise ValueError("not a LevelDB table")
+    footer = data[-48:]
+    pos = varint(footer, varint(footer, 0)[1])[1]
+    for _, handle in table_block(data, footer[pos:]):
+        for key, value in table_block(data, handle):
+            tag = int.from_bytes(key[-8:], "little")
+            if tag & 255:
+                yield tag >> 8, key[:-8], value
+
+
+def log_entries(data):
+    pos, batch = 0, b""
+    while pos + 7 <= len(data):
+        left = 32768 - pos % 32768
+        if left < 7:
+            pos += left
+            continue
+        length, kind = struct.unpack("<HB", data[pos + 4:pos + 7])
+        if kind == 0 or pos + 7 + length > len(data):
+            return
+        part = data[pos + 7:pos + 7 + length]
+        pos += 7 + length
+        batch = part if kind in (1, 2) else batch + part
+        if kind in (1, 4):
+            yield from batch_entries(batch)
+
+
+def batch_entries(batch):
+    sequence, count = struct.unpack("<QI", batch[:12])
+    pos = 12
+    for n in range(sequence, sequence + count):
+        is_value = batch[pos]
+        size, pos = varint(batch, pos + 1)
+        key, pos = batch[pos:pos + size], pos + size
+        if is_value:
+            size, pos = varint(batch, pos)
+            yield n, key, batch[pos:pos + size]
+            pos += size
+
+
+def scan_storage(folder):
+    """Newest value of each key, even if it was deleted since."""
+    newest, read, unreadable = {}, 0, 0
+    for name in os.listdir(folder):
+        entries = {".ldb": table_entries, ".sst": table_entries,
+                   ".log": log_entries}.get(os.path.splitext(name)[1])
+        if not entries:
+            continue
+        try:
+            with open(os.path.join(folder, name), "rb") as f:
+                data = f.read()
+            for sequence, key, value in entries(data):
+                if m := SUMMIT_KEY.search(key):
+                    which = m.group(1).decode()
+                    newest[which] = max(newest.get(which, (-1, b"")), (sequence, value))
+            read += 1
+        except (OSError, ValueError, IndexError, struct.error):
+            unreadable += 1
+    return {which: value for which, (_, value) in newest.items()}, read, unreadable
+
+
+def summit_time(value):
+    """Only the time, since the rest is an account ID."""
+    m = re.search(rb"(?:^|[ \x01])(\d{1,13})(?:\.\d+)?\Z", value)
+    ms = int(m.group(1)) if m else -1
+    return fmt(ms / 1000) if 1.7e12 < ms < 1.9e12 else "0" if ms == 0 else None
+
+
+def report_summit(folders):
+    checked = found = problems = False
+    for folder in folders:
+        storage = os.path.join(folder, "Local Storage", "leveldb")
+        try:
+            values, read, unreadable = scan_storage(storage)
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            problems = True
+            print(f"   could not read {short(storage)}: {e.strerror}")
+            continue
+        checked = checked or read > 0
+        if unreadable:
+            problems = True
+            print(f"   {unreadable} file(s) in {short(storage)} could not be read")
+        if values:
+            found = True
+            print(f"   in {short(storage)}")
+        if "next" in values:
+            when = summit_time(values["next"])
+            print("   started" + (", but was interrupted" if when == "0" else
+                                  f", next run planned for {when}" if when else " (time not recognised)"))
+        if "last" in values:
+            when = summit_time(values["last"])
+            print("   prepared a report after a single sign-on login" + (f", {when}" if when else ""))
+    if found:
+        print("   This doesn't show whether the server accepted a report.")
+    elif checked and not problems:
+        print("   No record found. That doesn't prove it never ran.")
+    else:
+        print("   Could not check.")
 
 
 def verdict(found, lines, broken, readable, covered, uncovered):
@@ -284,6 +460,9 @@ def main():
     if code == 1 and sys.platform not in ("darwin", "win32"):
         print("   Note: what to look for comes from the macOS versions. It hasn't been\n"
               "   confirmed on this operating system.")
+
+    print("\nALSO CHECKED: GLISTENING SUMMIT (separate, doesn't affect the result above)")
+    report_summit(args.data_dir or data_dirs)
     return code
 
 
