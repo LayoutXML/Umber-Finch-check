@@ -36,7 +36,7 @@ Download `umber_finch_check.py`, read it, then run it with Python 3.9 or newer:
 python3 umber_finch_check.py
 ```
 
-On Windows, use `py` instead of `python3`. The Sift check can take a minute if Claude's cache is large.
+On Windows, use `py` instead of `python3`, and quit Claude completely first. Its cache may not be readable while it's open, and then the Sift check can't work. That check can take a minute if Claude's cache is large.
 
 This only applies to the Claude Desktop app. It doesn't check claude.ai in your browser, the phone apps, or Claude Code in a terminal.
 
@@ -174,7 +174,7 @@ Neither shows whether the server accepted a report. The values can contain your 
 ### Where this comes from
 
 - **The app's code:** I downloaded Claude Desktop 20.3155.2 from Anthropic and used Claude to read the web code in `ion-dist.asar`. The component is called `SendBrowserReport`, and the same file has the code that saves both values.
-- **My own Mac:** the script found the first value there, so the check did start.
+- **Real computers:** the script found the first value on my Mac, and people have reported it on [another Mac](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257748440) and a [Windows PC](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257722598). So the check did start on all three.
 - **[LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report):** also describes this component, and found that it's gone from the newer versions they checked, such as 20.10192.1.
 
 The check is switched off in the copy I read. Claude also loads newer code from its website, which is probably what ran on my Mac. [Omer Goldberg](https://x.com/omeragoldberg/status/2138060760173490359) reported that his Mac downloaded code for it four seconds after Claude started. I haven't read that newer code, so it may work differently.
@@ -213,7 +213,7 @@ Umber Finch's records are directly in that folder, Glistening Summit's values ar
 
 ## Limitations
 
-- **Windows and Linux:** I've only run it on a Mac. Other people have run the Umber Finch check on Windows and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)), but I haven't seen any results from there for the Glistening Summit and Sift checks. I haven't read the code of an affected Windows or Linux build.
+- **Windows and Linux:** I've only run it on a Mac. Other people have run the Umber Finch check on Windows and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)), and the Glistening Summit check has worked on Windows ([#1](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257722598)). In that same report, the Sift check couldn't read the cache, probably because Claude was open. I haven't seen a working Sift result from Windows, or any result from Linux for the two newer checks. I haven't read the code of an affected Windows or Linux build.
 - **Based on reading code:** I didn't watch the app create the Umber Finch or Glistening Summit records. I also haven't read minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - **Contents of reports:** it can't tell you what was in an Umber Finch or Glistening Summit report. For Sift, it only counts what's still in the cache.
 - **Chat titles:** if a chat still had a general title when its page loaded, it can be counted as a chat title.
@@ -252,7 +252,7 @@ Thanks also to the people who helped test and improve the script:
 - [ghulqdev](https://github.com/ghulqdev) found two problems with how versions were read from Windows logs.
 - [KingNeville](https://github.com/KingNeville) reported another affected version.
 - [Firebeam](https://github.com/Firebeam) and [NPap0](https://github.com/NPap0) suggested checking for more than Umber Finch ([#13](https://github.com/LayoutXML/Umber-Finch-check/issues/13)).
-- [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [simonf00](https://github.com/simonf00), [Gunnar2019](https://github.com/Gunnar2019), [johnnyfivepi](https://github.com/johnnyfivepi), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [LuisBeton](https://github.com/LuisBeton), [illidrac](https://github.com/illidrac) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
+- [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [simonf00](https://github.com/simonf00), [Gunnar2019](https://github.com/Gunnar2019), [johnnyfivepi](https://github.com/johnnyfivepi), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [LuisBeton](https://github.com/LuisBeton), [illidrac](https://github.com/illidrac), [Ajan](https://github.com/Ajan) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
 
 If I've missed someone, please open an issue.
 

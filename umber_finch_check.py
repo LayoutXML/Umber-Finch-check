@@ -396,7 +396,7 @@ def sift_details(request):
 
 
 def report_sift(folders):
-    requests, loaded, checked, problems = set(), False, False, False
+    requests, loaded, checked, problems, locked = set(), False, False, False, False
     for folder in folders:
         partitions = os.path.join(glob.escape(folder), "Partitions", "*", "Cache", "Cache_Data")
         for cache in [os.path.join(folder, "Cache", "Cache_Data")] + glob.glob(partitions):
@@ -412,8 +412,11 @@ def report_sift(folders):
             loaded = loaded or script
             checked = checked or read > 0
             if unreadable:
-                problems = True
+                problems = locked = True
                 print(f"   {unreadable} file(s) in {short(cache)} could not be read")
+    if locked:
+        print("   Claude may be using them. To check everything, quit Claude completely\n"
+              "   and run this again.")
     if requests:
         accounts, titles, addresses = map(sum, zip(*map(sift_details, requests)))
         print(f"   IT RAN. Requests to Sift still in Claude's cache: {len(requests)}\n"

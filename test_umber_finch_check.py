@@ -385,6 +385,7 @@ class CheckTest(unittest.TestCase):
                     mock.patch("builtins.open", side_effect=PermissionError):
                 umber_finch_check.report_sift([tmp])
         self.assertIn("1 file(s)", out.getvalue())
+        self.assertIn("quit Claude completely", out.getvalue())
         self.assertIn("COULD NOT CHECK", out.getvalue())
 
     def test_username_the_console_cannot_show(self):
