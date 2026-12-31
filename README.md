@@ -4,17 +4,27 @@ Did Umber Finch, Glistening Summit or Sift run in Claude Desktop on your compute
 
 *Made by [Rokas](https://rokas.dev), who is also making [Nopular](https://nopular.com), a free daily game launching on 10 January.*
 
-In December 2026, people found that Claude Desktop had been checking users' computers in ways they hadn't been clearly told about. This script looks for what three of those checks leave behind on your computer:
+In December 2026, people found that Claude Desktop had been checking users' computers in ways they hadn't been clearly told about. `umber_finch_check.py`, the script in this repo, looks for what three of those checks leave behind.
 
-| | What it is | Still in the app? | What the script can tell you |
-|---|---|---|---|
-| **[Umber Finch](#umber-finch)** | Anthropic's hidden device check, run as a test on some accounts | Removed in 20.3155.2 | Whether it started, was activated, or had a report accepted |
-| **[Glistening Summit](#glistening-summit)** | Anthropic's sign-in check, part of Claude's web code | Not found in 20.10192.1 | Whether it started |
-| **[Sift](#sift)** | A script from an outside fraud-detection company | Yes, in 20.10192.1 | Whether it ran, and whether the requests still saved on your computer include chat titles |
-
-It only reads files, doesn't use the network, and never prints your account ID, chat titles or keys.
+`umber_finch_check.py` only reads files on your computer, doesn't use the network, and never prints your account ID, chat titles or keys.
 
 *Last updated 31 December 2026. This project isn't affiliated with Anthropic.*
+
+## What the three checks do
+
+- **[Umber Finch](#umber-finch)** was Anthropic's hidden check of your computer. Anthropic [says](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude) it collected hashed device identifiers, hardware details, disk encryption and antivirus status, whether you used a VPN or proxy, your region, and whether certain tools were present. It says it didn't collect chats, documents or anything typed. [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report) found that the code could also look at usernames, open ports and running sessions, and count key presses and mouse events for five seconds, without reading which keys.
+- **[Glistening Summit](#glistening-summit)** was Anthropic's check in Claude's web code. According to [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report), it could read browser and device details, such as your graphics card, memory, processor and languages, and draw a hidden test image that helps tell devices apart. Nobody has shown that it sent this from a real computer.
+- **[Sift](#sift)** is code from an outside fraud-detection company. LiteLoaderCC [recorded](https://github.com/LiteLoaderCC/claude-risk-control-report) it sending your account ID, the page's title and address, screen and time zone details, whether you use an ad blocker or private window, and fingerprints based on how your computer draws images and plays sound. The title can be a [chat title](#sift).
+
+All three are described as fraud prevention, by Anthropic or in its own code.
+
+| | Is it in the app? | What `umber_finch_check.py` can tell you |
+|---|---|---|
+| **Umber Finch** | Removed in 20.3155.2 ([Anthropic](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude), [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report)) | Whether it started, was activated, or had a report accepted |
+| **Glistening Summit** | In 20.3155.2, but gone from 20.10192.1 ([LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report), and my own copy) | Whether it started |
+| **Sift** | Still in 20.10192.1 ([LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report), and my own copy) | Whether it ran, and whether the requests still saved on your computer include chat titles |
+
+20.10192.1 is the version I have installed, from 29 December. Newer versions may be different.
 
 ## Usage
 
@@ -58,7 +68,7 @@ RESULT: SIFT
 | | It ran | The server accepted a report from your computer |
 | **Glistening Summit** | It started | It got as far as contacting the server, or was about to |
 | | It prepared a report | A report was about to be sent. This is only recorded after a single sign-on login |
-| **Sift** | It was loaded | Sift's script is in the cache, but no requests are |
+| **Sift** | It was loaded | Sift's code is in the cache, but no requests are |
 | | It ran | Requests were sent to Sift. The script counts how many include your account ID, or the title or address of a chat or project |
 
 **Finding nothing isn't proof that nothing happened.** Logs get rotated, records can be deleted, and Claude clears its cache.
@@ -69,7 +79,7 @@ If you use the script in another script, the exit code is 0 if it found at least
 
 ## What you can do
 
-- **Update Claude Desktop.** Current versions no longer contain Umber Finch or Glistening Summit, but they still use Sift. I don't know of a setting that turns Sift off.
+- **Update Claude Desktop.** 20.10192.1 no longer contains Umber Finch or Glistening Summit, but it still uses Sift ([LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report)). LiteLoaderCC found no setting that turns Sift off, and in one of [Kaamel's tests](https://www.kaamel.com/blog/en-claude-desktop-privacy-audit) it kept sending after opting out in the app.
 - **Ask Anthropic for your data, or to delete it.** Its [privacy policy](https://www.anthropic.com/legal/privacy) says to email privacy@anthropic.com. You can ask what was collected and what was sent to Sift.
 
 ### If it finds something, keep a copy
@@ -96,7 +106,7 @@ Anthropic [says](https://support.claude.com/en/articles/19289096-removing-a-frau
 
 - ran from 15 to 27 December on fewer than 10% of the Free, Pro, Max and Ultra accounts using the app, and not on Team or Enterprise plans
 - collected details such as hashed device identifiers, hardware, security settings and whether a VPN was used, but not chats, documents or anything typed
-- used code that was broader than the test needed
+- used code that was broader than the test needed. LiteLoaderCC [saw](https://github.com/LiteLoaderCC/claude-risk-control-report) the server ask for 26 checks, while the module made 153 queries when they ran it offline
 - is now off, with the data being deleted except where the law requires keeping it
 
 ### Affected versions
@@ -171,7 +181,7 @@ The check is switched off in the copy I read. Claude also loads newer code from 
 
 ## Sift
 
-Sift is a fraud-detection company, and Anthropic [lists it](https://trust.anthropic.com/subprocessors) as a supplier for "Fraud and abuse detection". Its script collects details about your device and sends them in the address of a tiny image on `s-cdn.anthropic.com`. LiteLoaderCC [recorded](https://github.com/LiteLoaderCC/claude-risk-control-report) it running in 20.10192.1.
+Sift is a fraud-detection company, and Anthropic [lists it](https://trust.anthropic.com/subprocessors) as a supplier for "Fraud and abuse detection". Its code collects details about your device and sends them in the address of a tiny image on `s-cdn.anthropic.com`. LiteLoaderCC [recorded](https://github.com/LiteLoaderCC/claude-risk-control-report) it running in 20.10192.1.
 
 **Those requests can include chat titles.** [David Bellamy](https://github.com/DavidBellamy/claude-sift-beacon-evidence) published one from his Mac with the title and address of a private chat, along with his account ID. It didn't contain any messages. [Sulat](https://news.sulat.com/2026/12/31/claude-chat-titles-sift/) got the same result with a made-up chat on a test page.
 
@@ -203,7 +213,7 @@ Umber Finch's records are directly in that folder, Glistening Summit's values ar
 
 ## Limitations
 
-- **Windows and Linux:** I've only run it on a Mac. Other people have run the Umber Finch check on Windows and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)), but the Glistening Summit and Sift checks haven't been tried there yet. I haven't read the code of an affected Windows or Linux build.
+- **Windows and Linux:** I've only run it on a Mac. Other people have run the Umber Finch check on Windows and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)), but I haven't seen any results from there for the Glistening Summit and Sift checks. I haven't read the code of an affected Windows or Linux build.
 - **Based on reading code:** I didn't watch the app create the Umber Finch or Glistening Summit records. I also haven't read minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - **Contents of reports:** it can't tell you what was in an Umber Finch or Glistening Summit report. For Sift, it only counts what's still in the cache.
 - **Chat titles:** if a chat still had a general title when its page loaded, it can be counted as a chat title.
