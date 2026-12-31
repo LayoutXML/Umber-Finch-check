@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Check whether Claude Desktop's "Umber Finch" device check ran on this computer.
+"""Check whether Umber Finch, Glistening Summit and Sift ran in Claude Desktop on this computer.
 
 Usage: python3 umber_finch_check.py
 
-Based on six affected macOS builds, from 19.28495.1 to 20.3155.1.
-Also looks for traces of "Glistening Summit", a separate check in Claude's web code.
+The Umber Finch part is based on six affected macOS builds, from 19.28495.1 to 20.3155.1.
 """
 import argparse
 import datetime as dt
@@ -17,6 +16,7 @@ import re
 import struct
 import sys
 import zlib
+from urllib.parse import parse_qs
 
 RECORDS = ("umber-finch", "umber-finch-2", "umber-finch-3")
 SWITCH = "4002574122"
@@ -26,6 +26,10 @@ AFFECTED = {"19.28495.0", "19.28495.1", "19.56994.0", "19.56994.1", "20.3155.0",
 AFFECTED |= {f"19.39161.{n}" for n in range(8)}
 
 SUMMIT_KEY = re.compile(rb"\x01cai_glistening_summit\.(next|last)\Z")
+SIFT_ADDRESS = rb"\d/\d/(?:_dk_[!-~]+ [!-~]+ )?https?://s-cdn\.anthropic\.com/"
+SIFT_REQUEST = re.compile(SIFT_ADDRESS + rb"images/[!-~]+")
+SIFT_SCRIPT = re.compile(SIFT_ADDRESS + rb"(?:js/)?s[\d-]*\.js")
+PAGE_ID = re.compile(r"/(?=[\w-]*\d)[\w-]{16,}")
 TABLE_MAGIC = b"\x57\xfb\x80\x8b\x24\x75\x47\xdb"
 
 WINDOWS_NAMES = ("Claude", "Claude Nest", "Claude Nest Beta")
@@ -152,6 +156,18 @@ def contains(path, needle):
             return False
         with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
             return m.find(needle) != -1
+
+
+def report_app(app):
+    web = os.path.join(os.path.dirname(app), "ion-dist.asar")
+    print(f"   {short(app)}")
+    for name, path, needle in (("Umber Finch", app, b"umber-finch"),
+                               ("Glistening Summit", web, b"cai_glistening_summit"),
+                               ("Sift", web, b"s-cdn.anthropic.com")):
+        try:
+            print(f"      {name}: {'yes' if contains(path, needle) else 'no'}")
+        except OSError as e:
+            print(f"      {name}: could not check ({e.strerror})")
 
 
 def scan_logs(folder):
@@ -335,17 +351,86 @@ def report_summit(folders):
             print(f"   in {short(storage)}")
         if "next" in values:
             when = summit_time(values["next"])
-            print("   started" + (", but was interrupted" if when == "0" else
+            print("   IT STARTED" + (", but was interrupted" if when == "0" else
                                   f", next run planned for {when}" if when else " (time not recognised)"))
         if "last" in values:
             when = summit_time(values["last"])
-            print("   prepared a report after a single sign-on login" + (f", {when}" if when else ""))
+            print("   IT PREPARED A REPORT after a single sign-on login" + (f", {when}" if when else ""))
     if found:
         print("   This doesn't show whether the server accepted a report.")
-    elif checked and not problems:
-        print("   No record found. That doesn't prove it never ran.")
-    else:
-        print("   Could not check.")
+        return 0
+    if checked and not problems:
+        print("   NO TRACE FOUND. That doesn't prove it never ran.")
+        return 1
+    print("   COULD NOT CHECK.")
+    return 2
+
+
+def scan_cache(folder):
+    requests, loaded, read, unreadable = set(), False, 0, 0
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        extra = name.startswith("f_") or name.endswith(("_1", "_s")) and name != "data_1"
+        if extra or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "rb") as f:
+                own_file = name.endswith("_0") and name != "data_0"
+                data = f.read(16384 if own_file else -1)
+            requests.update(SIFT_REQUEST.findall(data))
+            loaded = loaded or bool(SIFT_SCRIPT.search(data))
+            read += 1
+        except FileNotFoundError:
+            continue
+        except OSError:
+            unreadable += 1
+    return requests, loaded, read, unreadable
+
+
+def sift_details(request):
+    """Whether a request names the account, a chat or project title, and its address."""
+    fields = parse_qs(request.decode("ascii").partition("?")[2])
+    title = fields.get("t", [""])[0].strip()
+    page, previous = (bool(PAGE_ID.search(fields.get(k, [""])[0].partition("?")[0])) for k in ("u", "rf"))
+    return "ui" in fields, page and title not in ("", "Claude"), page or previous
+
+
+def report_sift(folders):
+    requests, loaded, checked, problems = set(), False, False, False
+    for folder in folders:
+        partitions = os.path.join(glob.escape(folder), "Partitions", "*", "Cache", "Cache_Data")
+        for cache in [os.path.join(folder, "Cache", "Cache_Data")] + glob.glob(partitions):
+            try:
+                found, script, read, unreadable = scan_cache(cache)
+            except FileNotFoundError:
+                continue
+            except OSError as e:
+                problems = True
+                print(f"   could not read {short(cache)}: {e.strerror}")
+                continue
+            requests |= found
+            loaded = loaded or script
+            checked = checked or read > 0
+            if unreadable:
+                problems = True
+                print(f"   {unreadable} file(s) in {short(cache)} could not be read")
+    if requests:
+        accounts, titles, addresses = map(sum, zip(*map(sift_details, requests)))
+        print(f"   IT RAN. Requests to Sift still in Claude's cache: {len(requests)}\n"
+              f"      with your account ID: {accounts}\n"
+              f"      with the title of a chat, project or similar: {titles}\n"
+              f"      with the address of a chat, project or similar: {addresses}\n"
+              "   Claude clears older requests, so there may have been more.")
+        return 0
+    if loaded:
+        print("   IT WAS LOADED. Claude's cache has Sift's script, but no requests to Sift.\n"
+              "   Claude clears older requests, so some may have been sent.")
+        return 0
+    if checked and not problems:
+        print("   NO REQUESTS FOUND. Claude clears older ones, so it may still have run.")
+        return 1
+    print("   COULD NOT CHECK.")
+    return 2
 
 
 def verdict(found, lines, broken, readable, covered, uncovered):
@@ -373,8 +458,9 @@ def verdict(found, lines, broken, readable, covered, uncovered):
 
 
 def main():
+    sys.stdout.reconfigure(errors="replace")
     data_dirs, log_dirs, apps = default_paths()
-    ap = argparse.ArgumentParser(description="Check whether Umber Finch ran on this computer.")
+    ap = argparse.ArgumentParser(description="Check whether Umber Finch, Glistening Summit and Sift ran on this computer.")
     ap.add_argument("--data-dir", action="append", help="Claude data folder")
     ap.add_argument("--log-dir", action="append", help="Claude logs folder")
     ap.add_argument("--app", action="append", help="path to app.asar")
@@ -383,14 +469,14 @@ def main():
     print("INSTALLED APP")
     apps = [a for a in args.app or apps if os.path.isfile(a)]
     for app in apps:
-        try:
-            print(f"   {'contains the module' if contains(app, b'umber-finch') else 'clean'}: {short(app)}")
-        except OSError as e:
-            print(f"   could not read {short(app)}: {e.strerror}")
-    if not apps:
+        report_app(app)
+    if apps:
+        print("   Claude also loads newer web code, so Glistening Summit and Sift can run\n"
+              "   without being in the installed app.")
+    else:
         print("   not found")
 
-    print("\nSAVED RECORDS")
+    print("\nUMBER FINCH RECORDS")
     found, broken, readable, blocked = set(), False, False, False
     for folder in args.data_dir or data_dirs:
         try:
@@ -424,7 +510,7 @@ def main():
     if not readable and not blocked:
         print("   Claude Desktop's data folder was not found, or is empty")
 
-    print("\nLOGS")
+    print("\nUMBER FINCH LOGS")
     all_lines, all_forks, affected = [], [], {}
     folders = [f for f in args.log_dir or log_dirs if os.path.isdir(f)]
     if not folders:
@@ -456,14 +542,16 @@ def main():
         (covered if logged else uncovered).append(v)
 
     code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered)
-    print(f"\nRESULT\n   {text}")
+    print(f"\nRESULT: UMBER FINCH\n   {text}")
     if code == 1 and sys.platform not in ("darwin", "win32"):
         print("   Note: what to look for comes from the macOS versions. It hasn't been\n"
               "   confirmed on this operating system.")
 
-    print("\nALSO CHECKED: GLISTENING SUMMIT (separate, doesn't affect the result above)")
-    report_summit(args.data_dir or data_dirs)
-    return code
+    print("\nRESULT: GLISTENING SUMMIT")
+    summit = report_summit(args.data_dir or data_dirs)
+    print("\nRESULT: SIFT\n   Checking Claude's cache, this can take a minute...", flush=True)
+    codes = code, summit, report_sift(args.data_dir or data_dirs)
+    return 0 if 0 in codes else max(codes)
 
 
 if __name__ == "__main__":

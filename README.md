@@ -1,14 +1,24 @@
 # umber-finch-check
 
-Did Claude Desktop's hidden device check run on your computer?
+Did Umber Finch, Glistening Summit or Sift run in Claude Desktop on your computer?
 
 *Made by [Rokas](https://rokas.dev), who is also making [Nopular](https://nopular.com), a free daily game launching on 10 January.*
 
-In December 2026, [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report) found an encrypted module called Umber Finch inside Claude Desktop. Anthropic's servers could unlock it after you signed in, and it could then collect details about your computer. An Anthropic engineer [said](https://x.com/addyosmani/status/2137276318526148657) it was a test on some accounts to catch account farms and resellers, that it didn't read chats, and that it has been turned off. Version 20.3155.2 removed it.
+In December 2026, people found that Claude Desktop had been checking users' computers in ways they hadn't been clearly told about. This script looks for what three of those checks leave behind on your computer:
 
-This script reads the records Claude Desktop saved on your computer and searches its logs for the line written when the module starts. It then tells you how far the check got: no trace, started, activated, or report accepted by the server. It also lists which affected versions appear in your logs, and when.
+| | What it is | Still in the app? | What the script can tell you |
+|---|---|---|---|
+| **[Umber Finch](#umber-finch)** | Anthropic's hidden device check, run as a test on some accounts | Removed in 20.3155.2 | Whether it started, was activated, or had a report accepted |
+| **[Glistening Summit](#glistening-summit)** | Anthropic's sign-in check, part of Claude's web code | Not found in 20.10192.1 | Whether it started |
+| **[Sift](#sift)** | A script from an outside fraud-detection company | Yes, in 20.10192.1 | Whether it ran, and whether the requests still saved on your computer include chat titles |
+
+It only reads files, doesn't use the network, and never prints your account ID, chat titles or keys.
+
+*Last updated 31 December 2026. This project isn't affiliated with Anthropic.*
 
 ## Usage
+
+**Run it soon, and before you clear Claude's cache, reinstall or uninstall it.** Claude clears old logs and cached requests over time, and then the script can't find them.
 
 Download `umber_finch_check.py`, read it, then run it with Python 3.9 or newer:
 
@@ -16,69 +26,112 @@ Download `umber_finch_check.py`, read it, then run it with Python 3.9 or newer:
 python3 umber_finch_check.py
 ```
 
-The script only reads files and doesn't use the network.
+On Windows, use `py` instead of `python3`. The Sift check can take a minute if Claude's cache is large.
 
-## Affected versions
+This only applies to the Claude Desktop app. It doesn't check claude.ai in your browser, the phone apps, or Claude Code in a terminal.
 
-The module shipped between 15 and 28 December 2026, in four series: 19.28495.x, 19.39161.0 to 19.39161.7, 19.56994.x, and 20.3155.0 and 20.3155.1. It was removed in 19.39161.8 and 20.3155.2. 20.5529.0 for Windows is also reported to contain it ([#7](https://github.com/LayoutXML/Umber-Finch-check/issues/7)), so a higher number doesn't always mean it's gone. Having one of these versions doesn't mean the check ran.
+## Reading the results
 
-Sources: [SteamDB](https://steamdb.com/en/ai/claude-desktop-umber-finch-device-check) and [ZeroTB](https://www.zerotb.ai/blogs/claude-desktop-umber-finch-device-check-soc-2/) looked inside the installers for each series, [XenoSpectrum](https://xenospectrum.com/en/claude-desktop-device-check-test/) and [AI Game Dev](https://ai-game.dev/blog/claude-desktop-device-fingerprinting-game-developers) traced the first version, and [LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report) confirmed the removal in 20.3155.2.
+Each check gets its own result. Finding nothing for one says nothing about the other two. These are the results from my Mac:
 
-This only applies to the Claude Desktop app. If you only use Claude Code in a terminal, which keeps its files in `~/.claude`, there's nothing for this script to check.
+```
+RESULT: UMBER FINCH
+   NO TRACE FOUND. Your logs cover the affected versions you had and show other
+   helpers starting, so it probably did not run in that period.
 
-## What it looks for
+RESULT: GLISTENING SUMMIT
+   IT STARTED, next run planned for 2026-12-28 14:17
+   This doesn't show whether the server accepted a report.
 
-The app keeps small records in its data folder and writes a log line when it starts the module. The data folder is:
+RESULT: SIFT
+   IT RAN. Requests to Sift still in Claude's cache: 50
+      with your account ID: 50
+      with the title of a chat, project or similar: 0
+      with the address of a chat, project or similar: 0
+   Claude clears older requests, so there may have been more.
+```
 
-- **macOS:** `~/Library/Application Support/Claude`
-- **Windows:** `%LOCALAPPDATA%\Claude-Data` or `%APPDATA%\Claude`, depending on the version. The script also checks the copies Store installs can keep under `%LOCALAPPDATA%\Packages`, the `from-old-data-folder` where Claude can put an older profile's files when it moves, and the same places for Claude Nest builds
-- **Linux:** `~/.config/Claude`
+| Check | Result | What it means |
+|---|---|---|
+| **Umber Finch** | It started | Claude asked the server whether to run it. On its own, this doesn't mean it ran |
+| | It was activated | The server sent the key that unlocks it |
+| | It ran | The server accepted a report from your computer |
+| **Glistening Summit** | It started | It got as far as contacting the server, or was about to |
+| | It prepared a report | A report was about to be sent. This is only recorded after a single sign-on login |
+| **Sift** | It was loaded | Sift's script is in the cache, but no requests are |
+| | It ran | Requests were sent to Sift. The script counts how many include your account ID, or the title or address of a chat or project |
+
+**Finding nothing isn't proof that nothing happened.** Logs get rotated, records can be deleted, and Claude clears its cache.
+
+`INSTALLED APP` at the top shows which of the three are in the version you have now, not whether they ran. Claude also loads newer web code from its website, so Glistening Summit and Sift can run without being in the installed app.
+
+If you use the script in another script, the exit code is 0 if it found at least one of the three, 1 if it checked all three and found nothing, and 2 if it found nothing but couldn't check at least one. Most people will probably get 0, because Sift is common.
+
+## What you can do
+
+- **Update Claude Desktop.** Current versions no longer contain Umber Finch or Glistening Summit, but they still use Sift. I don't know of a setting that turns Sift off.
+- **Ask Anthropic for your data, or to delete it.** Its [privacy policy](https://www.anthropic.com/legal/privacy) says to email privacy@anthropic.com. You can ask what was collected and what was sent to Sift.
+
+### If it finds something, keep a copy
+
+The script doesn't save anything, and Claude can clear the traces later. For your own records, save the output:
+
+```
+python3 umber_finch_check.py > result.txt
+```
+
+You can also quit Claude and copy what the result is based on. [Where it looks](#where-it-looks) has the full paths:
+
+- **Umber Finch:** the `umber-finch` files and the logs folder
+- **Glistening Summit:** the `Local Storage` folder
+- **Sift:** the `Cache` folder, which can be large
+
+Do this before you ask Anthropic to delete your data or uninstall the app. Keep the copies private, because they can contain keys, your account ID and chat titles.
+
+## Umber Finch
+
+[LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report) found this encrypted module inside Claude Desktop. Anthropic's servers could unlock it after you signed in, and it could then collect details about your computer.
+
+Anthropic [says](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude) it was a fraud prevention test that:
+
+- ran from 15 to 27 December on fewer than 10% of the Free, Pro, Max and Ultra accounts using the app, and not on Team or Enterprise plans
+- collected details such as hashed device identifiers, hardware, security settings and whether a VPN was used, but not chats, documents or anything typed
+- used code that was broader than the test needed
+- is now off, with the data being deleted except where the law requires keeping it
+
+### Affected versions
+
+19.28495.x, 19.39161.0 to 19.39161.7, 19.56994.x, 20.3155.0 and 20.3155.1. It was removed in 19.39161.8 and 20.3155.2. 20.5529.0 for Windows is also reported to contain it ([#7](https://github.com/LayoutXML/Umber-Finch-check/issues/7)), so a higher number doesn't always mean it's gone. Having one of these versions doesn't mean the check ran.
+
+Sources: [SteamDB](https://steamdb.com/en/ai/claude-desktop-umber-finch-device-check) and [ZeroTB](https://www.zerotb.ai/blogs/claude-desktop-umber-finch-device-check-soc-2/) looked inside the installers for each series, [XenoSpectrum](https://xenospectrum.com/en/claude-desktop-device-check-test/) and [AI Game Dev](https://ai-game.dev/blog/claude-desktop-device-fingerprinting-game-developers) traced the first version, and LiteLoaderCC confirmed the removal in 20.3155.2.
+
+### What the script looks for
 
 | Trace | When it's written | Result |
 |---|---|---|
-| `umber-finch.json` | Just before the first request to the server, if the check is switched on for your account | Started |
-| `[umber-finch] worker forked` in the logs | When the module starts, which needs a key from the server | Activated |
-| `umber-finch-2.json` | At the Apple attestation step, after the server has sent the key (macOS) | Activated |
-| `umber-finch-3.json` | After the server accepts a report | Ran |
+| `umber-finch.json` | Just before the first request to the server, if the check is switched on for your account | It started |
+| `[umber-finch] worker forked` in the logs | When the module starts, which needs a key from the server | It was activated |
+| `umber-finch-2.json` | At the Apple attestation step, after the server has sent the key (macOS) | It was activated |
+| `umber-finch-3.json` | After the server accepts a report | It ran |
 
-These come from the JavaScript in the macOS builds of the six versions [listed below](#how-this-was-verified). The only code that starts the module is behind the check for the server's key. The third record is only saved once the final request succeeds.
+A Team user got "It started" ([#12](https://github.com/LayoutXML/Umber-Finch-check/issues/12)). That can still fit what Anthropic says, because the first file is created when the app asks the server for permission, before anything is collected.
 
-The script also shows the last saved value of the remote switch (`4002574122`), which the app keeps in a file called `fcache`. This is only for information and doesn't affect the result, because Claude overwrites the file and it only shows the most recent value. The script finds out whether the switch was on for you in the past by checking `umber-finch.json`, which the app only writes when the switch is on for your account.
+The server doesn't always ask for the values in the second and third records, so a missing file doesn't rule out a report. The logs help here. The app logs the same "worker forked" line for its other helpers, so if your logs show those starting while you had an affected version, but not this one, it probably didn't run then. The script tells you whether your logs are good enough to say that.
 
-## Results
+It also shows the last saved value of the remote switch (`4002574122`, in a file called `fcache`). This doesn't affect the result, because Claude overwrites it.
 
-"Started" on its own doesn't mean the check ran. Anthropic [says](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude) the app created a file when it asked the server for permission, before collecting anything, and that the check didn't run on Team or Enterprise plans. A Team user has reported this result ([#12](https://github.com/LayoutXML/Umber-Finch-check/issues/12)).
+### How this was verified
 
-Finding nothing isn't proof that nothing happened. Logs get rotated and records can be deleted. The server also doesn't always ask for the values stored in the second and third records, so a missing file doesn't rule out a report.
+I downloaded the six main affected macOS versions and used Claude to read the code in `app.asar`, without running the apps. In all six, the code shows:
 
-The app logs the same "worker forked" line for its other helpers. If your logs cover an affected version and show other helpers starting in that period, but not this one, it probably didn't run then. The script tells you whether your logs are good enough to say that.
+- the names of the three records, where they're saved, and when each one is written
+- that only one place starts the module, and it stops early if the server hasn't sent a key
+- that starting the module logs `[umber-finch] worker forked`, using the same code that logs the app's other helpers
+- that `umber-finch-3.json` is only saved after the final request succeeds
+- that the remote switch is saved in `fcache`, and which value the app reads to decide if it's on
 
-## Glistening Summit
-
-The script also looks for traces of Glistening Summit, a separate check in Claude's web code that LiteLoaderCC [describes as anti-fraud](https://github.com/LiteLoaderCC/claude-risk-control-report) ([#13](https://github.com/LayoutXML/Umber-Finch-check/issues/13)). This is shown on its own and never changes the Umber Finch result.
-
-It saves two values in Claude Desktop's local storage, in `Local Storage/leveldb` inside the data folder:
-
-| Value | When it's written | What the script says |
-|---|---|---|
-| `cai_glistening_summit.next` | Just before it first contacts the server, then again when it finishes, with or without a report | Started |
-| `cai_glistening_summit.last` | Just before a report is sent, but only after a single sign-on login | Prepared a report |
-
-Neither value shows whether the server accepted a report, and finding nothing doesn't prove it never ran. The values can contain your account ID, so the script only prints the times.
-
-Where this comes from:
-
-- **The app's code:** I downloaded Claude Desktop 20.3155.2 from Anthropic and used Claude to read the web code in `ion-dist.asar`. The component is called `SendBrowserReport`, and the same file has the code that saves both values.
-- **My own Mac:** the script found `cai_glistening_summit.next` there, so the check did start. I can't tell whether anything was sent.
-- **[LiteLoaderCC's report](https://github.com/LiteLoaderCC/claude-risk-control-report):** it also describes this component, and found that it's gone from the newer versions they checked, such as 20.10192.1.
-
-The check is switched off in the copy I read. Claude also loads newer code from its website, which is probably what ran on my Mac. I haven't seen that code, so it may work differently. The script doesn't check claude.ai in your browser.
-
-The script doesn't look for Sift, a third-party anti-fraud script that LiteLoaderCC found running at most launches. Nearly everyone would get a "yes", and its cookie only shows that the script loaded.
-
-## How this was verified
-
-I downloaded the six main affected macOS versions and used Claude to read the code in `app.asar`, without running the apps.
+<details>
+<summary>Versions, downloads and checksums</summary>
 
 | Version | Source | SHA-256 |
 |---|---|---|
@@ -91,25 +144,76 @@ I downloaded the six main affected macOS versions and used Claude to read the co
 
 [Uptodown](https://claude.en.uptodown.com/mac/versions) lists the same hashes for 20.3155.1 and 19.39161.4.
 
-In all six versions, the code shows:
+</details>
 
-- the names of the three records, where they're saved, and when each one is written
-- that only one place starts the module, and it stops early if the server hasn't sent a key
-- that starting the module logs `[umber-finch] worker forked`, using the same code that logs the app's other helpers
-- that `umber-finch-3.json` is only saved after the final request succeeds
-- that the remote switch is saved in `fcache`, and which value the app reads to decide if it's on
+## Glistening Summit
 
-On my Mac, the logs did show other helpers starting while I had an affected version, so that kind of line does get logged in practice.
+This is a separate check in Claude's web code. A comment in the code [calls it](https://github.com/LiteLoaderCC/claude-risk-control-report) an anti-fraud control for signing in to claude.ai. Anthropic's page about Umber Finch doesn't mention it. I haven't seen proof that it sent a report from anyone's computer.
+
+### What the script looks for
+
+It saves two values in Claude Desktop's local storage:
+
+| Value | When it's written | Result |
+|---|---|---|
+| `cai_glistening_summit.next` | Just before it first contacts the server, then again when it finishes, with or without a report | It started |
+| `cai_glistening_summit.last` | Just before a report is sent, but only after a single sign-on login | It prepared a report |
+
+Neither shows whether the server accepted a report. The values can contain your account ID, so the script only prints the times.
+
+### Where this comes from
+
+- **The app's code:** I downloaded Claude Desktop 20.3155.2 from Anthropic and used Claude to read the web code in `ion-dist.asar`. The component is called `SendBrowserReport`, and the same file has the code that saves both values.
+- **My own Mac:** the script found the first value there, so the check did start.
+- **[LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report):** also describes this component, and found that it's gone from the newer versions they checked, such as 20.10192.1.
+
+The check is switched off in the copy I read. Claude also loads newer code from its website, which is probably what ran on my Mac. [Omer Goldberg](https://x.com/omeragoldberg/status/2138060760173490359) reported that his Mac downloaded code for it four seconds after Claude started. I haven't read that newer code, so it may work differently.
+
+## Sift
+
+Sift is a fraud-detection company, and Anthropic [lists it](https://trust.anthropic.com/subprocessors) as a supplier for "Fraud and abuse detection". Its script collects details about your device and sends them in the address of a tiny image on `s-cdn.anthropic.com`. LiteLoaderCC [recorded](https://github.com/LiteLoaderCC/claude-risk-control-report) it running in 20.10192.1.
+
+**Those requests can include chat titles.** [David Bellamy](https://github.com/DavidBellamy/claude-sift-beacon-evidence) published one from his Mac with the title and address of a private chat, along with his account ID. It didn't contain any messages. [Sulat](https://news.sulat.com/2026/12/31/claude-chat-titles-sift/) got the same result with a made-up chat on a test page.
+
+It isn't known how many people this affected, or exactly when it happens. Sulat's test sent a request when a page loaded but not when switching between chats, while [another report](https://huggingnews.com/ai/researchers-confirm-anthropics-claude-cloaks-sift-tracker-sending-device-72e2db13) says switching or renaming a chat sends one too.
+
+It may have been stopped since. [Pasquale Pillitteri](https://pasqualepillitteri.it/en/news/50976/claude-desktop-sends-your-account-id-to-sift-and-one-user) found a label in 20.10192.1 for pages whose title contains something the user wrote, which appears to stop these requests on chat pages. I found the same label in the web code of my copy (`ion-dist.asar`), but nothing in that file uses it. The code that sends the requests seems to come from Claude's website, and I haven't seen it, so this isn't confirmed. As of 31 December, I haven't found a public response from Anthropic about the titles.
+
+### What the script looks for
+
+Claude Desktop keeps some of those image addresses in its cache. The script counts them, and how many include your account ID, or the title or address of a chat, project or similar. It works out the last two from the page the request came from, so general pages such as "New session" aren't counted.
+
+### Where this comes from
+
+- **David Bellamy's file:** the script finds the chat title, address and account ID in it.
+- **My own Mac:** it had 50 saved requests, all with my account ID and none with a chat title or address.
+- **A test app:** I used Claude to build a small app that saves made-up requests. It uses the same version of Electron as Claude Desktop, and I tried three cache formats, including the one Windows normally uses. The script read all three.
+
+## Where it looks
+
+| System | Claude's data folder |
+|---|---|
+| **macOS** | `~/Library/Application Support/Claude` |
+| **Windows** | `%LOCALAPPDATA%\Claude-Data` or `%APPDATA%\Claude`, depending on the version |
+| **Linux** | `~/.config/Claude` |
+
+On Windows, it also checks Store installs under `%LOCALAPPDATA%\Packages`, the `from-old-data-folder` where Claude can put an older profile's files when it moves, and Claude Nest builds.
+
+Umber Finch's records are directly in that folder, Glistening Summit's values are in `Local Storage/leveldb`, and Sift's requests are in `Cache/Cache_Data`. The logs are in `~/Library/Logs/Claude` on macOS, and in `logs` folders on Windows and Linux.
 
 ## Limitations
 
-- It found no trace on my Mac. People have reported that it found the check ran on their computers, including on macOS ([#2](https://github.com/LayoutXML/Umber-Finch-check/issues/2)) and Windows ([#1](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8182423050)). In both of those, the file and log times match what the code does. I can't verify these reports independently.
-- I didn't run the old app or watch it create these records. What they mean comes from reading the code.
-- I've only run it on a Mac. Other people have run it on Windows and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)). I haven't read the code of an affected Windows or Linux build.
-- I haven't read the code of minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
-- It can't tell you what was in a report.
+- **Windows and Linux:** I've only run it on a Mac. Other people have run the Umber Finch check on Windows and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)), but the Glistening Summit and Sift checks haven't been tried there yet. I haven't read the code of an affected Windows or Linux build.
+- **Based on reading code:** I didn't watch the app create the Umber Finch or Glistening Summit records. I also haven't read minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
+- **Contents of reports:** it can't tell you what was in an Umber Finch or Glistening Summit report. For Sift, it only counts what's still in the cache.
+- **Chat titles:** if a chat still had a general title when its page loaded, it can be counted as a chat title.
+- **Other people's results:** people have reported that Umber Finch ran on their computers, including on macOS ([#2](https://github.com/LayoutXML/Umber-Finch-check/issues/2)) and Windows ([#1](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8182423050)). In both of those, the file and log times match what the code does, but I can't verify the reports independently.
 
-If it finds something on your computer, please open an issue with the output. Remove your username from the paths first, and **don't post the record files or the `Local Storage` folder**, because they can contain keys and your account ID.
+## Share your results
+
+Results from Windows and Linux would help the most. Post your output in [#1](https://github.com/LayoutXML/Umber-Finch-check/issues/1), or open an issue if something looks wrong.
+
+Remove your username from the paths first, and **don't post the record files, or the `Local Storage` or `Cache` folders**. They can contain keys, your account ID and chat titles.
 
 ## Tests
 
@@ -117,16 +221,19 @@ If it finds something on your computer, please open an issue with the output. Re
 python3 -m unittest
 ```
 
-Run this from the project folder. On Windows, use `py` instead of `python3`. The tests use made-up files, and you don't need them to use the script.
+Run this from the project folder. The tests use made-up data, and you don't need them to use the script.
 
 ## Credits
 
 This script builds on other people's research:
 
-- **[LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report)** and **[WildVariable](https://x.com/WildVariable01)** found the check, decrypted the module and made it public. Their [detailed report](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/docs/device-check-umber-finch-conclusions.md) also describes some of the local records and the remote switch.
-- **[B1anYu](https://github.com/B1anYu/claude-telemetry-audit)** audited the app's telemetry and described all three local records.
-- **[Kingy AI](https://kingy.ai/blog/claude-desktop-umber-finch-mac/)** matched the module on a Mac to the Windows one, and looked for signs that it had run there.
-- **[Sulat](https://news.sulat.com/2026/12/28/claude-desktop-device-check/)** traced the module back to a Linux release from 15 December.
+- **[LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report)** and **[WildVariable](https://x.com/WildVariable01)** found Umber Finch, decrypted it and made it public. LiteLoaderCC's [detailed report](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/docs/device-check-umber-finch-conclusions.md) describes some of the local records and the remote switch, and they later examined Glistening Summit and Sift too.
+- **[David Bellamy](https://github.com/DavidBellamy/claude-sift-beacon-evidence)** found chat titles in Sift requests and published the evidence.
+- **[Sulat](https://news.sulat.com/2026/12/28/claude-desktop-device-check/)** traced Umber Finch back to a Linux release from 15 December, and tested what Sift sends.
+- **[Kaamel](https://www.kaamel.com/blog/en-claude-desktop-privacy-audit)** documented Sift in Claude Desktop in October.
+- **[Omer Goldberg](https://x.com/omeragoldberg/status/2138060760173490359)** logged Claude downloading code for Glistening Summit.
+- **[B1anYu](https://github.com/B1anYu/claude-telemetry-audit)** audited the app's telemetry and described all three Umber Finch records.
+- **[Kingy AI](https://kingy.ai/blog/claude-desktop-umber-finch-mac/)** matched Umber Finch on a Mac to the Windows one, and looked for signs that it had run there.
 
 Thanks also to the people who helped test and improve the script:
 
@@ -134,20 +241,22 @@ Thanks also to the people who helped test and improve the script:
 - [h4nkyn](https://github.com/h4nkyn) found Windows data folders the script was missing, and added them.
 - [ghulqdev](https://github.com/ghulqdev) found two problems with how versions were read from Windows logs.
 - [KingNeville](https://github.com/KingNeville) reported another affected version.
-- [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [simonf00](https://github.com/simonf00), [Gunnar2019](https://github.com/Gunnar2019), [johnnyfivepi](https://github.com/johnnyfivepi), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [NPap0](https://github.com/NPap0) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
+- [Firebeam](https://github.com/Firebeam) and [NPap0](https://github.com/NPap0) suggested checking for more than Umber Finch ([#13](https://github.com/LayoutXML/Umber-Finch-check/issues/13)).
+- [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [simonf00](https://github.com/simonf00), [Gunnar2019](https://github.com/Gunnar2019), [johnnyfivepi](https://github.com/johnnyfivepi), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [LuisBeton](https://github.com/LuisBeton), [illidrac](https://github.com/illidrac) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
 
 If I've missed someone, please open an issue.
 
-## News coverage
+## In the news
 
-- [BleepingComputer](https://www.bleepingcomputer.com/news/security/anthropic-removes-claude-app-system-scanner-after-backlash/): Anthropic removes Claude app system scanner after privacy backlash
-- [Tom's Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/anthropic-disables-hidden-claude-desktop-device-inspection-test-following-spyware-accusations-umber-finch-component-could-tally-keypresses-check-open-ports-and-scan-hardware-to-detect-misuse): Anthropic disables hidden Claude Desktop device-inspection test
-- [The Next Web](https://thenextweb.com/news/claude-desktop-hidden-device-check-umber-finch-anthropic): Anthropic removes a hidden Claude check that scanned some computers
-- [Decrypt](https://decrypt.co/385700/claude-desktop-spyware-keystrokes-scan-pc-anthropic): Users find 'spyware' in Claude Desktop. Anthropic calls it a test
-- [XDA](https://www.xda-developers.com/people-are-accusing-claude-of-spying-on-their-computers-as-anthropic-removes-test-code-to-catch-resellers/): People are accusing Claude of spying on their computers
-- [Hacker News discussion](https://news.ycombinator.com/item?id=51080837)
+**This script** has been featured by [Boing Boing](https://boingboing.net/2026/12/28/utility-shows-if-your-computer-was-compromised-by-anthropics-spyware.html), [Notebookcheck](https://www.notebookcheck.net/Anthropic-faces-a-third-2026-privacy-nightmare-over-hidden-Claude-spyware.1491390.0.html), [GameStar](https://www.gamestar.de/artikel/anthropic-spyware-claude-desktop,3465751.html) (German) and [t3n](https://t3n.de/news/anthropic-hatte-trojaner-in-claude-versteckt-so-siehst-du-ob-du-betroffen-warst-1780173/) (German).
 
-This project isn't affiliated with Anthropic.
+**To read more:**
+
+- [The Next Web](https://thenextweb.com/news/claude-desktop-hidden-device-check-umber-finch-anthropic): what Umber Finch collected, and Anthropic's apology
+- [BleepingComputer](https://www.bleepingcomputer.com/news/security/anthropic-removes-claude-app-system-scanner-after-backlash/): how Umber Finch was found and removed
+- [ComputerBase](https://www.computerbase.de/news/apps/claude-desktop-hinweise-auf-zwei-weitere-fingerprinting-verfahren-bei-anthropic.101045/) (German): Glistening Summit and Sift
+- [Sulat](https://news.sulat.com/2026/12/31/claude-chat-titles-sift/): chat titles sent to Sift
+- [OfficeChai](https://officechai.com/ai/anthropic-hit-with-class-action-lawsuit-over-umber-finch-device-checks-in-claude-desktop/): the proposed class action over Umber Finch, filed in the US on 30 December
 
 ## Also by me: Nopular
 
