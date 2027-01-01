@@ -412,7 +412,6 @@ class CheckTest(unittest.TestCase):
             *_, lines, _, unreadable = umber_finch_check.scan_logs(tmp)
         self.assertEqual((len(lines), unreadable), (1, 1))
 
-
     def test_unreadable_log_is_not_a_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
