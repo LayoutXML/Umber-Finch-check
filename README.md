@@ -36,7 +36,7 @@ Download `umber_finch_check.py`, read it, then run it with Python 3.9 or newer:
 python3 umber_finch_check.py
 ```
 
-On Windows, use `py` instead of `python3`, and quit Claude completely first. Its cache may not be readable while it's open, and then the Sift check can't work. That check can take a minute if Claude's cache is large.
+On Windows, use `py` instead of `python3`, and quit Claude completely first. Windows locks its cache while it's open, so the Sift check can't read it. That check can take a minute if Claude's cache is large.
 
 This only applies to the Claude Desktop app. It doesn't check claude.ai in your browser, the phone apps, or Claude Code in a terminal.
 
@@ -215,7 +215,7 @@ Umber Finch's records are directly in that folder, Glistening Summit's values ar
 
 ## Limitations
 
-- **Windows and Linux:** I've only run it on a Mac, but all three checks have worked for other people on [Windows](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8264407746) and [Linux](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8263949290). On [one Windows PC](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257722598), the Sift check couldn't read the cache, probably because Claude was open. I haven't read the code of an affected Windows or Linux build, and nobody has reported Umber Finch running on Linux.
+- **Windows and Linux:** I've only run it on a Mac, but all three checks have worked for other people on [Windows](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8264407746) and [Linux](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8263949290). On Windows, the Sift check only works after you quit Claude, [as one person confirmed](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8282006479). I haven't read the code of an affected Windows or Linux build, and nobody has reported Umber Finch running on Linux.
 - **Based on reading code:** I didn't watch the app create the Umber Finch or Glistening Summit records. I also haven't read minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - **Contents of reports:** it can't tell you what was in an Umber Finch or Glistening Summit report. For Sift, it only counts what's still in the cache.
 - **Chat titles:** if a chat still had a general title when its page loaded, it can be counted as a chat title.
