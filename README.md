@@ -24,7 +24,7 @@ All three are described as fraud prevention, by Anthropic or in its own code.
 | **Glistening Summit** | In 20.3155.2, but gone from 20.10192.1 ([LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report), and my own copy) | Whether it started |
 | **Sift** | Still in 20.10192.1 ([LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report), and my own copy) | Whether it ran, and whether the requests still saved on your computer include chat titles |
 
-20.10192.1 is the version I have installed, from 29 December. Newer versions may be different.
+20.10192.1 is the version I have installed, from 29 December. Someone with 20.12914.0 on Windows [got the same result](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8264407746). Newer versions may be different.
 
 ## Usage
 
@@ -128,7 +128,7 @@ A Team user got "It started" ([#12](https://github.com/LayoutXML/Umber-Finch-che
 
 The server doesn't always ask for the values in the second and third records, so a missing file doesn't rule out a report. The logs help here. The app logs the same "worker forked" line for its other helpers, so if your logs show those starting while you had an affected version, but not this one, it probably didn't run then. The script tells you whether your logs are good enough to say that.
 
-It also shows the last saved value of the remote switch (`4002574122`, in a file called `fcache`). This doesn't affect the result, because Claude overwrites it.
+It also shows the last saved value of the remote switch (`4002574122`, in a file called `fcache`). This doesn't affect the result, because Claude overwrites it. If it was on but nothing else was found, the script says so.
 
 ### How this was verified
 
@@ -174,7 +174,7 @@ Neither shows whether the server accepted a report. The values can contain your 
 ### Where this comes from
 
 - **The app's code:** I downloaded Claude Desktop 20.3155.2 from Anthropic and used Claude to read the web code in `ion-dist.asar`. The component is called `SendBrowserReport`, and the same file has the code that saves both values.
-- **Real computers:** the script found the first value on my Mac, and people have reported it on [another Mac](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257748440) and a [Windows PC](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257722598). So the check did start on all three.
+- **Real computers:** the script found the first value on seven of the eight computers I have results for, including my Mac, [another Mac](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257748440), two Windows PCs ([1](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257722598), [2](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8264407746)) and three Linux computers ([1](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8263949290), [2](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8264087778), [3](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8273809102)). So the check did start on those. It wasn't on [one Mac](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8273815295), and someone who [looked by hand](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8265082194) on another didn't find it either.
 - **[LiteLoaderCC](https://github.com/LiteLoaderCC/claude-risk-control-report):** also describes this component, and found that it's gone from the newer versions they checked, such as 20.10192.1.
 
 The check is switched off in the copy I read. Claude also loads newer code from its website, which is probably what ran on my Mac. [Omer Goldberg](https://x.com/omeragoldberg/status/2138060760173490359) reported that his Mac downloaded code for it four seconds after Claude started. I haven't read that newer code, so it may work differently.
@@ -187,7 +187,9 @@ Sift is a fraud-detection company, and Anthropic [lists it](https://trust.anthro
 
 It isn't known how many people this affected, or exactly when it happens. Sulat's test sent a request when a page loaded but not when switching between chats, while [another report](https://huggingnews.com/ai/researchers-confirm-anthropics-claude-cloaks-sift-tracker-sending-device-72e2db13) says switching or renaming a chat sends one too.
 
-It may have been stopped since. [Pasquale Pillitteri](https://pasqualepillitteri.it/en/news/50976/claude-desktop-sends-your-account-id-to-sift-and-one-user) found a label in 20.10192.1 for pages whose title contains something the user wrote, which appears to stop these requests on chat pages. I found the same label in the web code of my copy (`ion-dist.asar`), but nothing in that file uses it. The code that sends the requests seems to come from Claude's website, and I haven't seen it, so this isn't confirmed. As of 31 December, I haven't found a public response from Anthropic about the titles.
+Newer code looks like it stops this. [Pasquale Pillitteri](https://pasqualepillitteri.it/en/news/50976/claude-desktop-sends-your-account-id-to-sift-and-one-user) found a label in 20.10192.1 for pages whose title contains something the user wrote. [Alex-duh](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8265357816) then found the code that uses it in their Claude cache, in files from 22 to 24 December. It skips the request on saved chat and project pages. They read the code but didn't watch it run, and it isn't known when this was added. It also doesn't rule out a chat's address being sent as the previous page, which the script counts too.
+
+As of 31 December, I haven't found a public response from Anthropic about the titles.
 
 ### What the script looks for
 
@@ -213,7 +215,7 @@ Umber Finch's records are directly in that folder, Glistening Summit's values ar
 
 ## Limitations
 
-- **Windows and Linux:** I've only run it on a Mac. Other people have run the Umber Finch check on Windows and Linux ([#5](https://github.com/LayoutXML/Umber-Finch-check/issues/5)), and the Glistening Summit check has worked on Windows ([#1](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257722598)). In that same report, the Sift check couldn't read the cache, probably because Claude was open. I haven't seen a working Sift result from Windows, or any result from Linux for the two newer checks. I haven't read the code of an affected Windows or Linux build.
+- **Windows and Linux:** I've only run it on a Mac, but all three checks have worked for other people on [Windows](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8264407746) and [Linux](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8263949290). On [one Windows PC](https://github.com/LayoutXML/Umber-Finch-check/issues/1#issuecomment-8257722598), the Sift check couldn't read the cache, probably because Claude was open. I haven't read the code of an affected Windows or Linux build, and nobody has reported Umber Finch running on Linux.
 - **Based on reading code:** I didn't watch the app create the Umber Finch or Glistening Summit records. I also haven't read minor builds such as 19.28495.0, 19.39161.0 or 20.3155.0.
 - **Contents of reports:** it can't tell you what was in an Umber Finch or Glistening Summit report. For Sift, it only counts what's still in the cache.
 - **Chat titles:** if a chat still had a general title when its page loaded, it can be counted as a chat title.
@@ -242,6 +244,7 @@ This script builds on other people's research:
 - **[Sulat](https://news.sulat.com/2026/12/28/claude-desktop-device-check/)** traced Umber Finch back to a Linux release from 15 December, and tested what Sift sends.
 - **[Kaamel](https://www.kaamel.com/blog/en-claude-desktop-privacy-audit)** documented Sift in Claude Desktop in October.
 - **[Omer Goldberg](https://x.com/omeragoldberg/status/2138060760173490359)** logged Claude downloading code for Glistening Summit.
+- **[Alex-duh](https://github.com/Alex-duh)** found the code that decides which pages Sift gets requests from.
 - **[B1anYu](https://github.com/B1anYu/claude-telemetry-audit)** audited the app's telemetry and described all three Umber Finch records.
 - **[Kingy AI](https://kingy.ai/blog/claude-desktop-umber-finch-mac/)** matched Umber Finch on a Mac to the Windows one, and looked for signs that it had run there.
 
@@ -252,7 +255,7 @@ Thanks also to the people who helped test and improve the script:
 - [ghulqdev](https://github.com/ghulqdev) found two problems with how versions were read from Windows logs.
 - [KingNeville](https://github.com/KingNeville) reported another affected version.
 - [Firebeam](https://github.com/Firebeam) and [NPap0](https://github.com/NPap0) suggested checking for more than Umber Finch ([#13](https://github.com/LayoutXML/Umber-Finch-check/issues/13)).
-- [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [simonf00](https://github.com/simonf00), [Gunnar2019](https://github.com/Gunnar2019), [johnnyfivepi](https://github.com/johnnyfivepi), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [LuisBeton](https://github.com/LuisBeton), [illidrac](https://github.com/illidrac), [Ajan](https://github.com/Ajan) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
+- [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [simonf00](https://github.com/simonf00), [Gunnar2019](https://github.com/Gunnar2019), [johnnyfivepi](https://github.com/johnnyfivepi), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [LuisBeton](https://github.com/LuisBeton), [illidrac](https://github.com/illidrac), [Ajan](https://github.com/Ajan), [deveus](https://github.com/deveus), [itstamimi](https://github.com/itstamimi), [valnoxy](https://github.com/valnoxy), [Goophammer](https://github.com/Goophammer), [r-parikh](https://github.com/r-parikh) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
 
 If I've missed someone, please open an issue.
 

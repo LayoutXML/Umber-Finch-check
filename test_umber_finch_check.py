@@ -147,6 +147,7 @@ class CheckTest(unittest.TestCase):
 
         on = fcache({"4002574122": {"on": True, "value": True}})
         self.check(1, "4002574122: on, as of 2026-12-", {"fcache": on})
+        self.check(1, "switched on for you, but there is no sign that it started", {"fcache": on})
         self.check(1, "4002574122: off, as of", {"fcache": fcache({"4002574122": {"on": False}})})
         self.check(1, "4002574122: not listed", {"fcache": fcache({"1": {"on": True}})})
         self.check(1, "4002574122: unknown (no saved")

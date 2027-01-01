@@ -480,7 +480,7 @@ def main():
         print("   not found")
 
     print("\nUMBER FINCH RECORDS")
-    found, broken, readable, blocked = set(), False, False, False
+    found, broken, readable, blocked, enabled = set(), False, False, False, False
     for folder in args.data_dir or data_dirs:
         try:
             names = os.listdir(folder)
@@ -509,7 +509,9 @@ def main():
                 print(f"      recorded time: {t}")
             if record:
                 found.add(name)
-        print(f"   remote switch {SWITCH}: {switch_state(folder)}")
+        switch = switch_state(folder)
+        enabled = enabled or switch.startswith("on")
+        print(f"   remote switch {SWITCH}: {switch}")
     if not readable and not blocked:
         print("   Claude Desktop's data folder was not found, or is empty")
 
@@ -546,6 +548,9 @@ def main():
 
     code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered)
     print(f"\nRESULT: UMBER FINCH\n   {text}")
+    if code == 1 and enabled:
+        print("   Note: the remote switch was on when Claude last saved it, so the check was\n"
+              "   switched on for you, but there is no sign that it started.")
     if code == 1 and sys.platform not in ("darwin", "win32"):
         print("   Note: what to look for comes from the macOS versions. It hasn't been\n"
               "   confirmed on this operating system.")
