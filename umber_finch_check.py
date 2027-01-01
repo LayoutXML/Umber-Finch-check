@@ -146,7 +146,8 @@ def switch_state(folder):
         return f"{'on' if feature.get('on') is True else 'off'}, as of {saved}"
     except FileNotFoundError:
         return "unknown (no saved settings)"
-    except (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError, zlib.error):
+    except (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError, OverflowError,
+            RecursionError, zlib.error):
         return "unknown (could not read saved settings)"
 
 
@@ -173,6 +174,8 @@ def report_app(app):
 def scan_logs(folder):
     versions, updates, lines, forks, unreadable = {}, set(), set(), [], 0
     for path in glob.glob(os.path.join(glob.escape(folder), "**", "*.log*"), recursive=True):
+        if not os.path.isfile(path):
+            continue
         opener = gzip.open if path.endswith(".gz") else open
         try:
             with opener(path, "rt", encoding="utf-8", errors="replace") as f:
@@ -308,7 +311,7 @@ def scan_storage(folder):
     for name in os.listdir(folder):
         entries = {".ldb": table_entries, ".sst": table_entries,
                    ".log": log_entries}.get(os.path.splitext(name)[1])
-        if not entries:
+        if not entries or not os.path.isfile(os.path.join(folder, name)):
             continue
         try:
             with open(os.path.join(folder, name), "rb") as f:
@@ -436,7 +439,7 @@ def report_sift(folders):
     return 2
 
 
-def verdict(found, lines, broken, readable, covered, uncovered):
+def verdict(found, lines, broken, readable, covered, uncovered, unreadable=0):
     if "umber-finch-3" in found:
         return 0, "IT RAN, and the server accepted a report from this computer."
     if "umber-finch-2" in found or any("worker forked" in text for _, text in lines):
@@ -451,6 +454,9 @@ def verdict(found, lines, broken, readable, covered, uncovered):
     if not readable:
         return 2, ("COULD NOT CHECK. Claude Desktop's data folder is missing or could not be read.\n"
                    "   If you only use Claude Code in a terminal (~/.claude), this check doesn't apply.")
+    if unreadable:
+        return 2, ("UNCLEAR. No trace in the logs that could be read, but "
+                   f"{unreadable} log file(s) could not be read, so the logs were not fully checked.")
     if covered and uncovered:
         return 1, (f"NO TRACE FOUND. It probably did not run while you had {', '.join(covered)}.\n"
                    f"   Your logs don't cover enough to say that for {', '.join(uncovered)}.")
@@ -500,7 +506,7 @@ def main():
             path = os.path.join(folder, f"{name}.json")
             try:
                 record, changed = read_record(path), fmt(os.path.getmtime(path))
-            except (OSError, ValueError):
+            except (OSError, ValueError, OverflowError, RecursionError):
                 broken = True
                 print(f"   {name}.json: could not be read")
                 continue
@@ -516,12 +522,13 @@ def main():
         print("   Claude Desktop's data folder was not found, or is empty")
 
     print("\nUMBER FINCH LOGS")
-    all_lines, all_forks, affected = [], [], {}
+    all_lines, all_forks, affected, unreadable_logs = [], [], {}, 0
     folders = [f for f in args.log_dir or log_dirs if os.path.isdir(f)]
     if not folders:
         print("   not found")
     for folder in folders:
         versions, updates, lines, forks, unreadable = scan_logs(folder)
+        unreadable_logs += unreadable
         all_lines += lines
         all_forks += forks
         print(f"   in {short(folder)}")
@@ -546,7 +553,8 @@ def main():
         logged = days and any(min(days) <= d <= max(days) for d in all_forks)
         (covered if logged else uncovered).append(v)
 
-    code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered)
+    code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered,
+                         unreadable_logs)
     print(f"\nRESULT: UMBER FINCH\n   {text}")
     if code == 1 and enabled:
         print("   Note: the remote switch was on when Claude last saved it, so the check was\n"

@@ -92,6 +92,7 @@ class CheckTest(unittest.TestCase):
     def test_broken_record(self):
         self.check(2, "UNCLEAR", {"umber-finch-2.json": "{nope"})
         self.check(2, "UNCLEAR", {"umber-finch-2.json": "[1]"})
+        self.check(2, "UNCLEAR", {"umber-finch-2.json": "[" * 10000 + "]" * 10000})
 
     def test_missing_folder_is_not_a_pass(self):
         self.check(2, "COULD NOT CHECK", make_data=False)
@@ -154,6 +155,10 @@ class CheckTest(unittest.TestCase):
         self.check(1, "4002574122: unknown (could not", {"fcache": on[:-12]})
         self.check(1, "4002574122: unknown (could not", {"fcache": fcache([])})
         self.check(1, "4002574122: unknown (unexpected", {"fcache": "hello"})
+        self.check(1, "4002574122: unknown (could not",
+                   {"fcache": fcache({}).replace(b"1798200000000", b"Infinity")})
+        self.check(1, "4002574122: unknown (could not",
+                   {"fcache": fcache({}).replace(b"1798200000000", b"1e30")})
 
     def test_partly_covered(self):
         log = "2026-12-16 10:00:00 [info] 19.28495.1\n" + INFO + "20.3155.1\n" + INFO + "[heavy-work] worker forked\n"
@@ -403,8 +408,38 @@ class CheckTest(unittest.TestCase):
             line = (INFO + "[umber-finch] worker forked\n").encode()
             pathlib.Path(tmp, "main.log.1.gz").write_bytes(gzip.compress(line))
             pathlib.Path(tmp, "main.log.2.gz").write_bytes(gzip.compress(line)[:-9])
+            pathlib.Path(tmp, "old.log").mkdir()
             *_, lines, _, unreadable = umber_finch_check.scan_logs(tmp)
         self.assertEqual((len(lines), unreadable), (1, 1))
+
+
+    def test_unreadable_log_is_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            data, logs = tmp / "Claude", tmp / "logs"
+            (data / "Local Storage/leveldb").mkdir(parents=True)
+            (data / "Local Storage/leveldb/000003.log").write_bytes(b"")
+            (data / "Cache/Cache_Data").mkdir(parents=True)
+            (data / "Cache/Cache_Data/index").write_bytes(b"")
+            (data / "config.json").write_text("{}")
+            logs.mkdir()
+            (logs / "main.log").write_text(INFO + "20.3155.1\n" + INFO + "[heavy-work] worker forked\n")
+            (logs / "main.log.2.gz").write_bytes(gzip.compress(b"x")[:-9])
+            (tmp / "app.asar").write_bytes(b"x")
+            r = subprocess.run([sys.executable, SCRIPT, "--data-dir", data, "--log-dir", logs,
+                                "--app", tmp / "app.asar"], capture_output=True, text=True)
+        self.assertEqual(r.stderr, "")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("log file(s) could not be read", r.stdout)
+        self.assertNotIn("probably did not run", r.stdout)
+
+    def test_storage_folder_named_like_a_table_is_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = pathlib.Path(tmp)
+            (storage / "000009.ldb").mkdir()
+            (storage / "000007.log").write_bytes(b"")
+            values, read, unreadable = umber_finch_check.scan_storage(str(storage))
+        self.assertEqual((values, read, unreadable), ({}, 1, 0))
 
 
 if __name__ == "__main__":
