@@ -254,6 +254,7 @@ Thanks also to the people who helped test and improve the script:
 - [h4nkyn](https://github.com/h4nkyn) found Windows data folders the script was missing, and added them.
 - [ghulqdev](https://github.com/ghulqdev) found two problems with how versions were read from Windows logs.
 - [KingNeville](https://github.com/KingNeville) reported another affected version.
+- [muhammadrauf786](https://github.com/muhammadrauf786) found and fixed crashes on damaged files, and a misleading result when logs couldn't be read.
 - [Firebeam](https://github.com/Firebeam) and [NPap0](https://github.com/NPap0) suggested checking for more than Umber Finch ([#13](https://github.com/LayoutXML/Umber-Finch-check/issues/13)).
 - [ablears](https://github.com/ablears), [shshshEBAS](https://github.com/shshshEBAS), [simonf00](https://github.com/simonf00), [Gunnar2019](https://github.com/Gunnar2019), [johnnyfivepi](https://github.com/johnnyfivepi), [jimmykl](https://github.com/jimmykl), [romanboy](https://github.com/romanboy), [copperlynx](https://github.com/copperlynx), [LuisBeton](https://github.com/LuisBeton), [illidrac](https://github.com/illidrac), [Ajan](https://github.com/Ajan), [deveus](https://github.com/deveus), [itstamimi](https://github.com/itstamimi), [valnoxy](https://github.com/valnoxy), [Goophammer](https://github.com/Goophammer), [r-parikh](https://github.com/r-parikh) and everyone else who shared their results in the [issues](https://github.com/LayoutXML/Umber-Finch-check/issues?q=is%3Aissue).
 

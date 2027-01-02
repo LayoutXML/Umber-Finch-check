@@ -142,8 +142,8 @@ class CheckTest(unittest.TestCase):
         self.check(1, "umber-finch lines: 0", log="stay_number: null\n" + INFO + "typed [umber-finch] worker forked\n")
 
     def test_switch(self):
-        def fcache(features):
-            body = json.dumps({"timestamp": NOW, "features": features}).encode()
+        def fcache(features, timestamp=NOW):
+            body = json.dumps({"timestamp": timestamp, "features": features}).encode()
             return b"CLF\x03\x00\x9a\xb7\xe2" + gzip.compress(body)
 
         on = fcache({"4002574122": {"on": True, "value": True}})
@@ -155,10 +155,8 @@ class CheckTest(unittest.TestCase):
         self.check(1, "4002574122: unknown (could not", {"fcache": on[:-12]})
         self.check(1, "4002574122: unknown (could not", {"fcache": fcache([])})
         self.check(1, "4002574122: unknown (unexpected", {"fcache": "hello"})
-        self.check(1, "4002574122: unknown (could not",
-                   {"fcache": fcache({}).replace(b"1798200000000", b"Infinity")})
-        self.check(1, "4002574122: unknown (could not",
-                   {"fcache": fcache({}).replace(b"1798200000000", b"1e30")})
+        for timestamp in (float("inf"), 1e30):
+            self.check(1, "4002574122: unknown (could not", {"fcache": fcache({}, timestamp)})
 
     def test_partly_covered(self):
         log = "2026-12-16 10:00:00 [info] 19.28495.1\n" + INFO + "20.3155.1\n" + INFO + "[heavy-work] worker forked\n"
@@ -431,6 +429,16 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("log file(s) could not be read", r.stdout)
         self.assertNotIn("probably did not run", r.stdout)
+
+    def test_switch_note_with_unreadable_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            body = json.dumps({"timestamp": NOW, "features": {"4002574122": {"on": True}}}).encode()
+            pathlib.Path(tmp, "fcache").write_bytes(b"CLF\x03\x00\x9a\xb7\xe2" + gzip.compress(body))
+            pathlib.Path(tmp, "main.log.2.gz").write_bytes(gzip.compress(b"x")[:-9])
+            r = subprocess.run([sys.executable, SCRIPT, "--data-dir", tmp, "--log-dir", tmp, "--app", tmp],
+                               capture_output=True, text=True)
+        self.assertIn("UNCLEAR", r.stdout)
+        self.assertIn("switched on for you", r.stdout)
 
     def test_storage_folder_named_like_a_table_is_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -556,7 +556,7 @@ def main():
     code, text = verdict(found, all_lines, broken, readable and not blocked, covered, uncovered,
                          unreadable_logs)
     print(f"\nRESULT: UMBER FINCH\n   {text}")
-    if code == 1 and enabled:
+    if enabled and not (found or all_lines or broken or blocked):
         print("   Note: the remote switch was on when Claude last saved it, so the check was\n"
               "   switched on for you, but there is no sign that it started.")
     if code == 1 and sys.platform not in ("darwin", "win32"):
