@@ -103,7 +103,7 @@ def default_paths():
         logs += [os.path.join(folder, name, "logs") for folder in locals_ for name in WINDOWS_NAMES]
         apps = glob.glob(os.path.join(safe, "AnthropicClaude", "app-*", "resources", "app.asar"))
         return data, logs, apps + store_apps()
-    data = os.path.join(os.environ.get("XDG_CONFIG_HOME", f"{home}/.config"), "Claude")
+    data = os.path.join(os.environ.get("XDG_CONFIG_HOME") or f"{home}/.config", "Claude")
     return [data], [os.path.join(data, "logs")], glob.glob("/usr/lib/claude*/**/app.asar", recursive=True)
 
 

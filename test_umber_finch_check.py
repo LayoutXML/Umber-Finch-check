@@ -265,6 +265,14 @@ class CheckTest(unittest.TestCase):
         self.assertIn(str(local / "Claude/logs"), logs)
         self.assertIn(str(store / "Local/Claude/logs"), logs)
 
+    def test_linux_config_folder(self):
+        default = os.path.join(os.path.expanduser("~") + "/.config", "Claude")
+        for value, expected in (("", default), ("/x", os.path.join("/x", "Claude"))):
+            with mock.patch.dict("os.environ", XDG_CONFIG_HOME=value), \
+                    mock.patch("sys.platform", "linux"), mock.patch("os.name", "posix"):
+                data, logs, _ = umber_finch_check.default_paths()
+            self.assertEqual((data, logs), ([expected], [os.path.join(expected, "logs")]))
+
     def test_installed_app(self):
         self.check(1, "Umber Finch: yes\n      Glistening Summit: could not check", app=b"xx umber-finch.bin xx")
         self.check(1, "Umber Finch: no\n")
